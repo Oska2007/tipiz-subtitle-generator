@@ -1,1 +1,83 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1020"><title>Sinhala Subtitle Studio</title><link rel="stylesheet" href="/styles.css"><script type="module" src="/app.js"></script></head><body><main class="shell"><header><div class="brand"><b>සි</b><span><strong>Sinhala Subtitle Studio</strong><small>ENGLISH → NATURAL SRI LANKAN SINHALA</small></span></div><a href="https://platform.deepseek.com/api_keys" target="_blank">DeepSeek API ↗</a></header><section class="hero"><div><label>PRIVATE BROWSER WORKSPACE</label><h1>Your subtitles.<br><em>More naturally Sinhala.</em></h1><p>Select multiple SRT/VTT files. Each file becomes its own job. Files remain in your browser and are never stored by this app.</p><div class="chips"><span>Timestamp-safe</span><span>Number protection</span><span>Cancel anytime</span><span>Individual downloads</span></div></div><div class="orb">සි</div></section><section class="grid"><article class="panel"><h2>Add subtitle files</h2><label class="drop" id="drop"><input id="files" type="file" multiple accept=".srt,.vtt,text/vtt"><b>＋</b><strong>Drop SRT / VTT files here</strong><span>or browse · select multiple files</span><small>Each selected file is processed separately</small></label><div class="actions"><span id="selection">No files selected</span><button id="start" disabled>Start translation →</button></div></article><article class="panel"><h2>Engine settings</h2><div class="row"><span>Provider</span><b>DeepSeek API</b></div><div class="row"><span>Model</span><b>deepseek-flash</b></div><div class="row"><span>Batch size</span><b>15 cues / request</b></div><div class="row"><span>Queue</span><b>One request at a time</b></div><p class="note">API key is stored as a Cloudflare Pages secret. It is not sent to your browser.</p></article></section><section class="panel queue"><div class="queuehead"><h2>Translation jobs <span id="count">0</span></h2><button class="ghost" id="clearDone">Remove completed</button></div><div id="jobs"><div class="empty">Your translation jobs will appear here.</div></div></section><footer>Subtitle text is sent to DeepSeek for translation. Source and translated files are held in browser memory only. Closing or refreshing this tab stops active jobs.</footer></main><div id="toast"></div></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0b1020" />
+    <title>Sinhala Subtitle Studio</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <div class="brand">
+          <b>සි</b
+          ><span
+            ><strong>Sinhala Subtitle Studio</strong
+            ><small>ENGLISH → NATURAL SRI LANKAN SINHALA</small></span
+          >
+        </div>
+        <a href="https://platform.deepseek.com/api_keys" target="_blank"
+          >DeepSeek API ↗</a
+        >
+      </header>
+      <section class="hero">
+        <div>
+          <label>PRIVATE BROWSER WORKSPACE</label>
+          <h1>Your subtitles.<br /><em>More naturally Sinhala.</em></h1>
+          <p>
+            Select multiple SRT/VTT files. Each file becomes its own job. Files
+            remain in your browser and are never stored by this app.
+          </p>
+          <div class="chips">
+            <span>Timestamp-safe</span><span>Number protection</span
+            ><span>Cancel anytime</span><span>Individual downloads</span>
+          </div>
+        </div>
+        <div class="orb">සි</div>
+      </section>
+      <section class="grid">
+        <article class="panel">
+          <h2>Add subtitle files</h2>
+          <label class="drop" id="drop"
+            ><input
+              id="files"
+              type="file"
+              multiple
+              accept=".srt,.vtt,text/vtt"
+            /><b>＋</b><strong>Drop SRT / VTT files here</strong
+            ><span>or browse · select multiple files</span
+            ><small>Each selected file is processed separately</small></label
+          >
+          <div class="actions">
+            <span id="selection">No files selected</span
+            ><button id="start" disabled>Start translation →</button>
+          </div>
+        </article>
+        <article class="panel">
+          <h2>Engine settings</h2>
+          <div class="row"><span>Provider</span><b>DeepSeek API</b></div>
+          <div class="row"><span>Model</span><b>deepseek-flash</b></div>
+          <div class="row"><span>Batch size</span><b>15 cues / request</b></div>
+          <div class="row"><span>Queue</span><b>One request at a time</b></div>
+        </article>
+      </section>
+      <section class="panel queue">
+        <div class="queuehead">
+          <h2>Translation jobs <span id="count">0</span></h2>
+          <button class="ghost" id="clearDone">Remove completed</button>
+        </div>
+        <div id="jobs">
+          <div class="empty">Your translation jobs will appear here.</div>
+        </div>
+      </section>
+      <footer>
+        Subtitle text is sent to DeepSeek for translation. Source and translated
+        files are held in browser memory only. Closing or refreshing this tab
+        stops active jobs.
+      </footer>
+    </main>
+    <div id="toast"></div>
+  </body>
+</html>

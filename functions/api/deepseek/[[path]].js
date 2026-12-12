@@ -1,20 +1,34 @@
-export async function onRequest({ request, env }) {
-  if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-  if (!env.DEEPSEEK_API_KEY) return Response.json({ error: { message: 'DeepSeek API key is not configured in Cloudflare Pages settings.' } }, { status: 503 });
-  const incoming = new URL(request.url);
-  const upstream = `https://api.deepseek.com/${incoming.pathname.replace(/^\/api\/deepseek\/?/, '')}`;
-  const headers = new Headers(request.headers);
-  headers.set('authorization', `Bearer ${env.DEEPSEEK_API_KEY}`);
-  headers.set('content-type', 'application/json');
-  headers.delete('cookie');
-  headers.delete('host');
+// Cloudflare Pages catch-all route for /api/deepseek/*
+// File must be functions/api/deepseek/[[path]].js (not nested in a folder).
+export async function onRequest({ request, env, params }) {
+  if (request.method !== 'POST') {
+    return Response.json({ error: { message: 'Method not allowed.' } }, { status: 405 });
+  }
+  if (!env.DEEPSEEK_API_KEY) {
+    return Response.json({ error: { message: 'DEEPSEEK_API_KEY is missing. Add it under Pages → Settings → Variables and Secrets, then redeploy.' } }, { status: 503 });
+  }
+
+  // Only expose the endpoint this app needs; do not create an open API proxy.
+  const route = Array.isArray(params?.path) ? params.path.join('/') : String(params?.path || '');
+  if (route !== 'chat/completions') {
+    return Response.json({ error: { message: 'Unsupported DeepSeek endpoint.' } }, { status: 404 });
+  }
+
   try {
-    const response = await fetch(upstream, { method: 'POST', headers, body: request.body });
-    const outHeaders = new Headers(response.headers);
-    outHeaders.delete('set-cookie');
-    outHeaders.set('cache-control', 'no-store');
-    return new Response(response.body, { status: response.status, headers: outHeaders });
-  } catch {
-    return Response.json({ error: { message: 'Could not connect to DeepSeek. Please retry.' } }, { status: 502 });
+    const upstream = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        'authorization': `Bearer ${env.DEEPSEEK_API_KEY}`,
+        'content-type': 'application/json',
+      },
+      body: request.body,
+    });
+    const headers = new Headers({
+      'content-type': upstream.headers.get('content-type') || 'application/json',
+      'cache-control': 'no-store',
+    });
+    return new Response(upstream.body, { status: upstream.status, headers });
+  } catch (error) {
+    return Response.json({ error: { message: `Cloudflare could not reach DeepSeek: ${error?.message || 'upstream network error'}` } }, { status: 502 });
   }
 }

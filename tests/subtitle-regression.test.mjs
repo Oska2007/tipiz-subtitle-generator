@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSubtitle, translateCueRecords, assembleSubtitle } from '../public/modules/subtitle.js';
+import { recoverProtectedNumber } from '../public/modules/number-recovery.js';
 
 function recordsFor(body) {
   const parsed = parseSubtitle(`1\n00:00:01,000 --> 00:00:02,000\n${body}\n`);
@@ -41,4 +42,27 @@ test('assembling a translated cue preserves its original timestamp and cue count
   assert.match(output, /00:00:03,000 --> 00:00:04,000/);
   assert.equal((output.match(/--> /g) || []).length, 2);
   assert.match(output, /තව එක පෙට්ටියයි ඉතුරු\./);
+});
+
+
+test('large comma-grouped currency values are recognized as one numeric literal', () => {
+  const { records } = recordsFor('And if I want to put all $7,945,400 into a hot tub...');
+  const numbers = records[0].placeholders.filter((item) => item.kind === 'number');
+  assert.equal(numbers.length, 1);
+  assert.equal(numbers[0].value, '7,945,400');
+  assert.match(records[0].masked, /\$__SSS_PH_0000__/);
+});
+
+test('large comma-grouped values restore exactly without losing comma formatting', () => {
+  const placeholder = { value: '7,945,400' };
+  const result = recoverProtectedNumber('මට ඩොලර් 7,945,400ක් ඕනේ.', placeholder);
+  assert.equal(result.ok, true);
+  assert.equal(result.text, 'මට ඩොලර් 7,945,400ක් ඕනේ.');
+});
+
+test('large comma-grouped value replaces one incorrect translated numeric literal safely', () => {
+  const placeholder = { value: '7,973,000' };
+  const result = recoverProtectedNumber('මගේ ඩොලර් 7,973,001ක් අරගෙන යන්න.', placeholder);
+  assert.equal(result.ok, true);
+  assert.equal(result.text, 'මගේ ඩොලර් 7,973,000ක් අරගෙන යන්න.');
 });

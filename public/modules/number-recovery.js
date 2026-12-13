@@ -124,7 +124,7 @@ function sinhalaNumberRegex(value) {
 
 function findNumericLiteralSpans(text) {
   const matches = [];
-  const regex = /(?<![\p{L}\p{N}])[+-]?\d+(?:[.,]\s*\d+)?(?!\d)/gu;
+  const regex = /(?<![\p{L}\p{N}])[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?!\d)/gu;
   for (const match of String(text).matchAll(regex)) {
     matches.push({ start: match.index, end: match.index + match[0].length, raw: match[0] });
   }
@@ -319,8 +319,9 @@ function insertNumberAtUnit(text, value, sourceAfter) {
  * the exact source value; ambiguous multi-number output is rejected.
  */
 export function recoverProtectedNumber(text, placeholder) {
-  const value = canonicalNumber(placeholder?.value);
-  if (!value) return { ok: false, text, reason: 'invalid-protected-value' };
+  const displayValue = String(placeholder?.value ?? '');
+  const value = canonicalNumber(displayValue);
+  if (!value || !displayValue) return { ok: false, text, reason: 'invalid-protected-value' };
 
   const literalSpans = findNumericLiteralSpans(text);
   const exactLiteral = literalSpans.find((span) => canonicalNumber(span.raw) === value);
@@ -331,7 +332,7 @@ export function recoverProtectedNumber(text, placeholder) {
     }
     return {
       ok: true,
-      text: `${text.slice(0, exactLiteral.start)}${value}${text.slice(exactLiteral.end)}`,
+      text: `${text.slice(0, exactLiteral.start)}${displayValue}${text.slice(exactLiteral.end)}`,
       method: 'exact-digits',
     };
   }
@@ -344,7 +345,7 @@ export function recoverProtectedNumber(text, placeholder) {
     const span = literalSpans[0];
     return {
       ok: true,
-      text: `${text.slice(0, span.start)}${value}${text.slice(span.end)}`,
+      text: `${text.slice(0, span.start)}${displayValue}${text.slice(span.end)}`,
       method: canonicalNumber(span.raw) === value ? 'exact-digits' : 'source-number-correction',
     };
   }
@@ -381,7 +382,7 @@ export function recoverProtectedNumber(text, placeholder) {
     const grammaticalSuffix = preserveSinhalaNumberEnding(spoken.raw);
     return {
       ok: true,
-      text: `${text.slice(0, spoken.start)}${value}${grammaticalSuffix}${text.slice(spoken.end)}`,
+      text: `${text.slice(0, spoken.start)}${displayValue}${grammaticalSuffix}${text.slice(spoken.end)}`,
       method: 'sinhala-number-words',
     };
   }
@@ -395,7 +396,7 @@ export function recoverProtectedNumber(text, placeholder) {
     const grammaticalSuffix = preserveSinhalaNumberEnding(spokenNearUnit.raw);
     return {
       ok: true,
-      text: `${text.slice(0, spokenNearUnit.start)}${value}${grammaticalSuffix}${text.slice(spokenNearUnit.end)}`,
+      text: `${text.slice(0, spokenNearUnit.start)}${displayValue}${grammaticalSuffix}${text.slice(spokenNearUnit.end)}`,
       method: 'source-number-correction-from-sinhala-words',
     };
   }
@@ -409,7 +410,7 @@ export function recoverProtectedNumber(text, placeholder) {
   // Last-resort deterministic restoration: if the model kept the translated
   // measurement unit but dropped the number entirely, insert the exact source
   // value beside that unit rather than failing the entire batch or losing data.
-  const inserted = insertNumberAtUnit(text, value, placeholder?.sourceAfter);
+  const inserted = insertNumberAtUnit(text, displayValue, placeholder?.sourceAfter);
   if (inserted !== null) return { ok: true, text: inserted, method: 'unit-anchor-insertion' };
 
   return { ok: false, text, reason: 'number-not-found-and-no-unit-anchor' };

@@ -1,6 +1,6 @@
 # Sinhala Subtitle Studio — Cloudflare Pages Edition
 
-Browser-based edition based on the existing v2.11.0 translation engine (Cloudflare browser release v1.0.7). Deploy as a Cloudflare Pages project. It uses **Cloudflare Pages static hosting + one Pages Function as a secret-holding DeepSeek API proxy**. It does not use Workers service deployments, Queues, D1, R2, KV, VPS, or persistent file storage.
+Browser-based edition based on the existing v2.11.0 translation engine (Cloudflare browser release v1.0.8). Deploy as a Cloudflare Pages project. It uses **Cloudflare Pages static hosting + one Pages Function as a secret-holding DeepSeek API proxy**. It does not use Workers service deployments, Queues, D1, R2, KV, VPS, or persistent file storage.
 
 ## What it does
 - Select up to 50 SRT/VTT files (50 MB total); each becomes an independent job.
@@ -98,3 +98,11 @@ This project uses DeepSeek Chat Completions. The app builds each API request fro
 ## Error handling overview
 
 The browser client isolates malformed cue responses, retries only affected cues, validates cue IDs and protected numeric literals, restores source formatting tags where possible, and preserves source timestamps during assembly. It also handles retryable network/provider errors, API authentication/balance/rate-limit errors, invalid/empty files, and cancellation. See `UPGRADE-SI.md` for the behavior matrix. No automatic system can reliably detect every semantically wrong but well-formed model translation; unresolved or unsafe cues are surfaced instead of silently fabricated.
+
+
+## v1.0.8 — Large grouped-number restoration
+
+- Comma-grouped large numbers such as `7,945,400` are parsed as one numeric literal during recovery.
+- Original comma formatting is retained when the exact value is restored.
+- Currency symbols that appear before the protected numeric marker remain in the source text; the numeric value itself is restored from the original cue.
+- Batch size remains 15; no additional request is added to a normally successful batch.

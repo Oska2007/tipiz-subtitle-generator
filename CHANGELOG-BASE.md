@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.8 — Large grouped-number restoration
+
+- Fixes numeric-literal detection so comma-grouped values such as `7,945,400` are recognized as one number instead of multiple fragments.
+- Restores the exact original formatted value (including thousands separators) rather than converting it to an ungrouped canonical value.
+- Applies the original display value when safely correcting one incorrect numeric literal or restoring a number beside a recognized unit.
+- Adds regression coverage for the reported $7,945,400 and $7,973,000 style values.
+- Keeps batch size 15 and does not add requests to successful batches.
+
+
 ## 1.0.6 — Partial/mismatched batch response recovery
 
 - Salvages valid translations by cue ID when DeepSeek returns too few, too many, duplicated, empty, or reordered entries.

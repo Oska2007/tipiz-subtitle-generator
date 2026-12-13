@@ -2,6 +2,7 @@ import { parseSubtitle, translateCueRecords, assembleSubtitle } from './modules/
 import { translateBatch } from './modules/deepseek.js';
 import { buildPreviousContext } from './modules/context.js';
 import glossary from './modules/glossary.json' with { type: 'json' };
+import { initPricingStatus } from './modules/pricing-status.js';
 
 const input = document.querySelector('#files');
 const drop = document.querySelector('#drop');
@@ -323,3 +324,5 @@ async function processJob(job) {
 }
 
 render();
+
+initPricingStatus();

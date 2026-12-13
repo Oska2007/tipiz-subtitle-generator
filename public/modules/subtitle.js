@@ -57,12 +57,18 @@ export function maskPlaceholders(text) {
       value: match[0],
       kind: 'format',
     })),
-    ...extractNumberSpans(String(text)).map((span) => ({
-      start: span.start,
-      end: span.end,
-      value: span.value,
-      kind: 'number',
-    })),
+    // Protect explicit numeric notation (15, 1.5, 19,900), but do NOT
+    // replace English number words such as one/two/three with opaque tokens.
+    // Those words must be free to become natural Sinhala forms such as
+    // "එක", "දෙක", "තුන". The model is instructed to preserve their value.
+    ...extractNumberSpans(String(text))
+      .filter((span) => (span.sourceTokens || []).some((token) => /\d/.test(token)))
+      .map((span) => ({
+        start: span.start,
+        end: span.end,
+        value: span.value,
+        kind: 'number',
+      })),
   ].sort((a, b) => a.start - b.start || b.end - a.end);
 
   let cursor = 0;

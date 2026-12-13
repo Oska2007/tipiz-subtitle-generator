@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.6 — Partial/mismatched batch response recovery
+
+- Salvages valid translations by cue ID when DeepSeek returns too few, too many, duplicated, empty, or reordered entries.
+- Ignores unexpected extra IDs and retries only cues that are missing or duplicated.
+- Uses one compact recovery request for the affected cues; if that response is still incomplete, retries only the remaining cues in groups of up to three.
+- Keeps the normal batch size at 15. Ordinary successful batches remain one API request; extra requests are made only for malformed/incomplete provider responses.
+
+## 1.0.5 — Live DeepSeek pricing status
+
+- Adds live PEAK / OFF-PEAK status and Sri Lanka time/date to the dashboard.
+- Converts official UTC peak windows to 06:30–09:30 and 11:30–15:30 Sri Lanka time.
+- Includes official mainland China holiday ranges for 2026 and 2027; weekends and those holidays show off-peak all day.
+- Status is calculated locally in the browser, with no additional DeepSeek requests or cost.
+
+
 ## 1.0.4 — Temporary per-file context cleanup
 
 - Keeps an isolated, temporary context for each subtitle file.
@@ -14,3 +29,9 @@
 - Makes one targeted recovery request containing only affected cues. It does not resend all 15 cues when only one cue has a formatting problem.
 - If a retry still omits formatting markers, reconstructs the original tags/entities locally around the recovered Sinhala text using the source cue's tag positions.
 - Caps transient network/provider retries at 3 to avoid excessive repeated requests.
+
+## 1.0.7 — Natural spoken-number handling
+
+- Spoken English number words are no longer converted to protected markers; they can be localized naturally in Sinhala.
+- Explicit digit-based values remain protected.
+- Adds regression tests for cue 632 and subtitle structure.

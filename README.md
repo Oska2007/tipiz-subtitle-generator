@@ -1,13 +1,13 @@
 # Sinhala Subtitle Studio — Cloudflare Pages Edition
 
-Browser-based edition based on the existing v2.11.0 translation engine (Cloudflare browser release v1.0.4). Deploy as a Cloudflare Pages project. It uses **Cloudflare Pages static hosting + one Pages Function as a secret-holding DeepSeek API proxy**. It does not use Workers service deployments, Queues, D1, R2, KV, VPS, or persistent file storage.
+Browser-based edition based on the existing v2.11.0 translation engine (Cloudflare browser release v1.0.7). Deploy as a Cloudflare Pages project. It uses **Cloudflare Pages static hosting + one Pages Function as a secret-holding DeepSeek API proxy**. It does not use Workers service deployments, Queues, D1, R2, KV, VPS, or persistent file storage.
 
 ## What it does
 - Select up to 50 SRT/VTT files (50 MB total); each becomes an independent job.
 - Sequential queue (one DeepSeek request at a time), batches of 15 cues, 3 context cues.
 - Per-job progress, cancellation, individual download, and removal.
 - Reuses the v2.11.0 subtitle parser, natural-Sinhala prompt, number protection/recovery, and formatting preservation.
-- Formatting recovery is cue-specific: valid cues from a batch are kept; only cues with damaged formatting markers are sent in one compact recovery request. If the model still omits tags, the original tag layout is restored locally around the Sinhala translation.
+- Response recovery is cue-ID-specific: valid translations are kept even when DeepSeek returns too few, too many, duplicated, or reordered entries. Only missing/duplicated cues are sent again; unexpected extra IDs are ignored. If a recovery response is still incomplete, only the remaining cues are retried in groups of up to three. Formatting recovery remains cue-specific, and missing tags can be reconstructed locally around the Sinhala translation.
 - Transient network/provider retries are capped at 3 retries after the initial request. Formatting recovery is not repeated for every cue and does not resend a whole batch when only one cue is affected.
 - Each subtitle file gets an isolated, temporary context. To keep API usage down, a batch receives only the three most recent completed cues from that same file rather than the entire conversation transcript.
 - When a job completes, fails or is cancelled, the app clears its uploaded source reference, parsed cues and temporary per-file context. The translated result alone stays in memory for download until the job is removed or the tab is closed.
@@ -56,6 +56,23 @@ Never commit `.dev.vars`.
 - Caps transient network/provider retries at 3 to avoid excessive repeated requests. Normal batches do not incur any additional formatting-recovery request.
 
 
+## v1.0.6 — Partial/mismatched batch response recovery
+
+- Stops rejecting an entire batch when DeepSeek returns too few or too many translation entries.
+- Matches every returned translation by its cue ID instead of trusting response-array position. Reordered responses are safe; unexpected extra IDs are ignored; duplicated, missing, or empty cue entries are marked for recovery.
+- Sends one compact recovery request containing only the missing/duplicated cues. If that reply is still incomplete, only the remaining cues are sent again in groups of up to three.
+- Keeps valid translations from the first response; it does not resend all 15 cues just because a few were omitted.
+- Normal successful batches still use one API request. Additional requests occur only when DeepSeek returns a malformed/incomplete response.
+- Keeps the normal batch size at 15 to avoid increasing request count on ordinary files.
+
+## v1.0.5 — Live DeepSeek pricing status
+
+- Adds a live PEAK / OFF-PEAK indicator to the dashboard, with a Sri Lanka clock and date.
+- Converts DeepSeek's published UTC peak windows to Sri Lanka time: 06:30–09:30 and 11:30–15:30, Monday to Friday.
+- Treats weekends and the published mainland China public-holiday periods for 2026 and 2027 as off-peak all day.
+- Calculates the status in the browser; it does not make extra DeepSeek API requests and does not require new Cloudflare secrets or storage.
+- The holiday calendar is included through 2027 and must be updated when the next official annual schedule is published.
+
 ## v1.0.4 — Temporary per-file context cleanup
 
 - Gives every subtitle file an isolated, temporary translation context.
@@ -67,3 +84,17 @@ Never commit `.dev.vars`.
 ### What “delete chat” means here
 
 This project uses DeepSeek Chat Completions. The app builds each API request from a `messages` array; it does not create a persistent provider-side chat object with a remote delete ID. The app therefore clears its own per-file context and source data from browser memory after the job ends. This does not issue a deletion command for provider-side operational logs or any separate retention handled by the API provider.
+
+
+## v1.0.7 — Natural spoken-number handling
+
+- Fixes false number-protection failures for English number words such as `one`, `two`, `three`, `twenty`, and phrases such as `One more box to go`.
+- Only explicit digit-based numeric notation is replaced with protected markers. Spoken English number words remain visible to DeepSeek so they can be translated naturally into Sinhala (`one` → `එක`, `two` → `දෙක`, `two people` → `දෙන්නෙක්`) without weakening exact digit protection.
+- Strengthens the translation instructions to preserve the numeric meaning and scale of number words, while allowing natural Sinhala inflection and word order.
+- Keeps batch size 15, rolling context 3, one active job, and existing recovery behavior to avoid increasing normal API usage.
+- Adds local regression tests for cue 632 (`Okay. One more box to go.`), explicit numeric protection, formatting tags, and timestamp/cue preservation.
+
+
+## Error handling overview
+
+The browser client isolates malformed cue responses, retries only affected cues, validates cue IDs and protected numeric literals, restores source formatting tags where possible, and preserves source timestamps during assembly. It also handles retryable network/provider errors, API authentication/balance/rate-limit errors, invalid/empty files, and cancellation. See `UPGRADE-SI.md` for the behavior matrix. No automatic system can reliably detect every semantically wrong but well-formed model translation; unresolved or unsafe cues are surfaced instead of silently fabricated.

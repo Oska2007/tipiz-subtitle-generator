@@ -1,4 +1,4 @@
-const config = { deepseekBaseUrl: '/api/deepseek', deepseekApiKey: 'proxy-managed', deepseekModel: 'deepseek-flash', deepseekThinking: 'disabled', requestTimeoutMs: 120000, maxRetries: 6 };
+const config = { deepseekBaseUrl: '/api/deepseek', deepseekApiKey: 'proxy-managed', deepseekModel: 'deepseek-flash', deepseekThinking: 'disabled', requestTimeoutMs: 120000, maxRetries: 3 };
 import { recoverProtectedNumber } from './number-recovery.js';
 
 function sleep(ms, signal) {
@@ -59,15 +59,15 @@ function friendlyApiError(status, apiMessage) {
     case 422:
       return `DeepSeek rejected the request (HTTP ${status}). ${detail || 'Check the model and request settings.'}`;
     case 401:
-      return 'DeepSeek API key is invalid or unauthorized (HTTP 401). Check DEEPSEEK_API_KEY in your .env file.';
+      return 'DeepSeek API key is invalid or unauthorized (HTTP 401). Check the DEEPSEEK_API_KEY secret in Cloudflare Pages → Settings → Variables and Secrets.';
     case 402:
       return 'DeepSeek account balance is insufficient (HTTP 402). Add balance in the DeepSeek platform, then retry.';
     case 408:
       return `DeepSeek request timed out (HTTP 408). ${detail}`.trim();
     case 413:
-      return 'The request was too large for DeepSeek (HTTP 413). Reduce BATCH_SIZE and try again.';
+      return 'The request was too large for DeepSeek (HTTP 413). Reduce the BATCH value in public/app.js and retry.';
     case 429:
-      return `DeepSeek rate limit reached (HTTP 429). The app will retry automatically. If it continues, reduce BATCH_CONCURRENCY to 1 or 2. ${detail}`.trim();
+      return `DeepSeek rate limit reached (HTTP 429). The app already processes jobs sequentially. Wait for the limit to reset, then retry. ${detail}`.trim();
     case 500:
     case 502:
     case 503:
@@ -288,7 +288,7 @@ function buildUserMessage(batch, previousContext, nextContext, strictRetry = fal
   return JSON.stringify({
     task: 'Understand the intended meaning of each English subtitle cue, then localize it as natural spoken Sri Lankan Sinhala.',
     instruction: 'For every cue, silently identify the intended meaning, who does what to whom, negation, tense, certainty, quantity and speech-act/emotion; resolve idioms from the scene; then rebuild the line from scratch in ordinary Sri Lankan Sinhala word order. Do not translate word-by-word or mirror English syntax. Preserve all facts, names, numeric values, technical details, speaker intent and the direction of actions/promises. Prefer natural everyday Sinhala collocations and natural Sinhala number placement (e.g. “තරු දෙක”), but keep exact digits for decimals, IDs and precise measurements. Treat context_before/context_after as scene reference only; previous items may include completed Sinhala translations for consistency. Adjacent cues may have different speakers. Translate only cues in the cues array. Silently reverse-check the final Sinhala for meaning and naturalness once in this same response; do not output analysis. Use subtitle_timing only as gentle readability guidance; never delete meaning.',
-    strict_retry: strictRetry ? 'RECOVERY RETRY: The previous response omitted one or more protected number markers. Translate this reduced batch carefully. Every __SSS_PH_####__ marker shown in cue text MUST be copied exactly once, character-for-character, in the same cue. Do not replace markers with digits or Sinhala words. Do not omit, duplicate, reorder, or alter any marker. If a cue has several markers, preserve each one in its original relative order. Return the full required JSON structure only.' : undefined,
+    strict_retry: strictRetry ? 'RECOVERY RETRY: The previous response changed or omitted one or more protected subtitle markers. Translate ONLY the cues in this reduced cues array. Copy every __SSS_PH_####__ marker exactly once, character-for-character, in its original cue and original order. This applies to ALL formatting tags, ASS positioning tags, HTML tags, entities, and protected multi-number markers. Never remove, rename, rewrite, duplicate, move between cues, or reorder a marker. Do not output the original English instead of translating. Return the complete required JSON structure only.' : undefined,
     context_before: normalizeContext(previousContext),
     cues: batch.map((item) => {
       const numberPlaceholders = (item.placeholders || []).filter((placeholder) => placeholder.kind === 'number');
@@ -371,7 +371,7 @@ async function callDeepSeek(batch, previousContext, nextContext, glossary, stric
 
 async function requestWithRetry(batch, previousContext, nextContext, glossary, strictRetry = false, signal) {
   if (!config.deepseekApiKey || config.deepseekApiKey === 'PASTE_YOUR_DEEPSEEK_API_KEY_HERE') {
-    throw new Error('DeepSeek API key is missing. Copy .env.example to .env and add your DEEPSEEK_API_KEY.');
+    throw new Error('DeepSeek API proxy is not configured. Add DEEPSEEK_API_KEY as a Cloudflare Pages secret and redeploy.');
   }
 
   let lastError;
@@ -446,6 +446,137 @@ function translateNumberOnlyCueLocally(item) {
   return output;
 }
 
+function makeCueError(message, code) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
+function countWords(value) {
+  return [...String(value).matchAll(/[\p{L}\p{N}]+/gu)].length;
+}
+
+/**
+ * Last-resort formatting repair used only after the one targeted DeepSeek
+ * recovery request has also returned broken markers. Translation text is kept;
+ * original tags/entities are reinserted at the nearest equivalent word boundary
+ * based on their location in the source cue. This avoids leaving English behind.
+ */
+export function restoreFormatLayout(translated, original) {
+  const placeholders = original.placeholders || [];
+  const formatPlaceholders = placeholders.filter((item) => item.kind !== 'number');
+  if (!formatPlaceholders.length) return String(translated || '');
+
+  const byToken = new Map(placeholders.map((item) => [item.token, item]));
+  let clean = String(translated || '').replace(/__SSS_PH_\d{4}__/g, '');
+  // If the model emitted literal copies of the source tags instead of markers,
+  // remove those copies before restoring the canonical source markup once.
+  for (const item of formatPlaceholders) clean = clean.replaceAll(item.value, '');
+
+  const sourceText = String(original.masked || '').replace(/__SSS_PH_\d{4}__/g, (token) => {
+    const item = byToken.get(token);
+    return item?.kind === 'number' ? item.value : '';
+  });
+  const sourceWordCount = Math.max(1, countWords(sourceText));
+  const targetWords = [...clean.matchAll(/[\p{L}\p{N}]+/gu)];
+  const insertions = [];
+
+  for (const item of formatPlaceholders) {
+    const markerIndex = String(original.masked || '').indexOf(item.token);
+    const prefix = String(original.masked || '').slice(0, Math.max(0, markerIndex));
+    const visiblePrefix = prefix.replace(/__SSS_PH_\d{4}__/g, (token) => {
+      const found = byToken.get(token);
+      return found?.kind === 'number' ? found.value : '';
+    });
+    const sourceWordsBefore = countWords(visiblePrefix);
+    const ratio = Math.max(0, Math.min(1, sourceWordsBefore / sourceWordCount));
+    const targetBoundary = Math.round(ratio * targetWords.length);
+    const charIndex = targetBoundary <= 0
+      ? 0
+      : targetBoundary >= targetWords.length
+        ? clean.length
+        : targetWords[targetBoundary].index;
+    insertions.push({ at: charIndex, order: placeholders.indexOf(item), value: item.value });
+  }
+
+  insertions.sort((a, b) => a.at - b.at || a.order - b.order);
+  let output = '';
+  let cursor = 0;
+  for (const insertion of insertions) {
+    const at = Math.max(cursor, Math.min(clean.length, insertion.at));
+    output += clean.slice(cursor, at) + insertion.value;
+    cursor = at;
+  }
+  return output + clean.slice(cursor);
+}
+
+function restoreCueTranslation(translated, original, { allowFormatRecovery = false } = {}) {
+  const placeholders = original.placeholders || [];
+  const formatPlaceholders = placeholders.filter((item) => item.kind !== 'number');
+  const numberPlaceholders = placeholders.filter((item) => item.kind === 'number');
+  const tokenMatches = [...String(translated).matchAll(/__SSS_PH_\d{4}__/g)].map((match) => match[0]);
+  const knownTokens = new Map(placeholders.map((item) => [item.token, item]));
+  const unknownTokens = tokenMatches.filter((token) => !knownTokens.has(token));
+
+  let restored = String(translated);
+  if (unknownTokens.length && !allowFormatRecovery) {
+    throw makeCueError(`DeepSeek returned an unknown placeholder in cue ${original.id}.`, 'FORMAT_MARKERS');
+  }
+
+  // Protect numeric values before any formatting repair. Numeric values must
+  // never be guessed merely to make a subtitle look complete.
+  for (const item of numberPlaceholders) {
+    const occurrences = [...restored.matchAll(new RegExp(item.token, 'g'))].length;
+    if (occurrences > 1) {
+      throw makeCueError(`DeepSeek duplicated a protected number marker in cue ${original.id}.`, 'NUMBER_MARKERS');
+    }
+    if (occurrences === 1) restored = restored.replace(item.token, item.value);
+  }
+
+  const missingNumberMarkers = numberPlaceholders.filter((item) => !String(translated).includes(item.token));
+  if (missingNumberMarkers.length) {
+    if (numberPlaceholders.length !== 1) {
+      throw makeCueError(`DeepSeek omitted a protected number marker in cue ${original.id}.`, 'NUMBER_MARKERS');
+    }
+    const recovered = recoverProtectedNumber(restored, missingNumberMarkers[0]);
+    if (!recovered.ok) {
+      throw makeCueError(`DeepSeek could not safely restore protected number ${missingNumberMarkers[0].value} in cue ${original.id} (${recovered.reason}).`, 'NUMBER_MARKERS');
+    }
+    restored = recovered.text;
+  }
+
+  const actualFormatTokens = tokenMatches.filter((token) => knownTokens.get(token)?.kind !== 'number');
+  const expectedFormatTokens = formatPlaceholders.map((item) => item.token);
+  const formatIsExact = !unknownTokens.length
+    && actualFormatTokens.length === expectedFormatTokens.length
+    && expectedFormatTokens.every((token, index) => actualFormatTokens[index] === token);
+
+  if (!formatIsExact) {
+    if (!allowFormatRecovery) {
+      throw makeCueError(`DeepSeek changed or omitted formatting tags in cue ${original.id}.`, 'FORMAT_MARKERS');
+    }
+    restored = restoreFormatLayout(restored, original);
+  } else {
+    for (const item of formatPlaceholders) restored = restored.replace(item.token, item.value);
+  }
+
+  const finalTokens = [...restored.matchAll(/__SSS_PH_\d{4}__/g)];
+  if (finalTokens.length) {
+    throw makeCueError(`A protected marker could not be restored in cue ${original.id}.`, 'FORMAT_MARKERS');
+  }
+  if (!restored.trim()) throw makeCueError(`DeepSeek returned an empty translation for cue ${original.id}.`, 'EMPTY_TRANSLATION');
+  return restored;
+}
+
+function failedCue(original, error) {
+  return {
+    id: original.id,
+    text: original.original,
+    failed: true,
+    error: error?.message || 'This cue could not be translated safely.',
+  };
+}
+
 export async function translateBatch(batch, previousContext, nextContext, glossary, signal) {
   throwIfAborted(signal);
   const localTranslations = new Map();
@@ -457,132 +588,89 @@ export async function translateBatch(batch, previousContext, nextContext, glossa
     else localTranslations.set(item.id, localText);
   }
 
-  let apiTranslations = new Map();
+  const outputById = new Map();
   if (apiBatch.length > 0) {
-    const result = await requestWithRetry(apiBatch, previousContext, nextContext, glossary, false, signal);
-    const translatedTexts = validateTranslationResponse(result, apiBatch);
-    apiTranslations = new Map(apiBatch.map((item, index) => [item.id, translatedTexts[index]]));
-  }
+    const firstResult = await requestWithRetry(apiBatch, previousContext, nextContext, glossary, false, signal);
+    const firstTexts = validateTranslationResponse(firstResult, apiBatch);
+    const repairs = [];
 
-  const restoreAll = () => batch.map((item) => {
-    if (localTranslations.has(item.id)) {
-      return { id: item.id, text: localTranslations.get(item.id) };
-    }
-    const text = apiTranslations.get(item.id);
-    const original = item;
-    const placeholders = original.placeholders || [];
-    const formatPlaceholders = placeholders.filter((item) => item.kind !== 'number');
-    const numberPlaceholders = placeholders.filter((item) => item.kind === 'number');
-    const allTokenMatches = [...text.matchAll(/__SSS_PH_\d{4}__/g)].map((match) => match[0]);
-
-    // Formatting tags/entities must be returned exactly and in order. Numeric
-    // markers are handled separately because DeepSeek can occasionally render
-    // the supplied protected_numbers value (e.g. 19.5) instead of echoing the
-    // marker, even when instructed to copy the marker verbatim.
-    const knownTokens = new Map(placeholders.map((item) => [item.token, item]));
-    const unexpectedTokens = allTokenMatches.filter((token) => !knownTokens.has(token));
-    if (unexpectedTokens.length) {
-      throw new Error(`DeepSeek returned an unknown placeholder in cue ${original.id}. The batch was rejected to protect subtitle formatting.`);
-    }
-
-    const actualFormatTokens = allTokenMatches.filter((token) => knownTokens.get(token)?.kind !== 'number');
-    const expectedFormatTokens = formatPlaceholders.map((item) => item.token);
-    if (actualFormatTokens.length !== expectedFormatTokens.length
-      || expectedFormatTokens.some((token, tokenIndex) => actualFormatTokens[tokenIndex] !== token)) {
-      throw new Error(`DeepSeek changed or omitted formatting tags in cue ${original.id}. The batch was rejected to prevent damaged tags.`);
-    }
-
-    let restored = text;
-    for (const item of numberPlaceholders) {
-      const occurrences = [...restored.matchAll(new RegExp(item.token, 'g'))].length;
-      if (occurrences > 1) {
-        throw new Error(`DeepSeek duplicated a protected number marker in cue ${original.id}.`);
+    // Validate each cue independently. A single malformed tag must not throw
+    // away the other valid translations in this batch.
+    for (let index = 0; index < apiBatch.length; index += 1) {
+      const item = apiBatch[index];
+      const text = firstTexts[index];
+      try {
+        outputById.set(item.id, restoreCueTranslation(text, item));
+      } catch (error) {
+        if (error?.code === 'FORMAT_MARKERS' || error?.code === 'NUMBER_MARKERS') {
+          repairs.push({ item, originalText: text, firstError: error });
+        } else {
+          outputById.set(item.id, failedCue(item, error));
+        }
       }
-      if (occurrences === 1) restored = restored.replace(item.token, item.value);
     }
 
-    // If a single protected number was not returned as its marker, recover it
-    // safely: accept the exact digits, normalize an equivalent Sinhala number
-    // phrase, or insert the exact source value beside a translated unit when
-    // the model omitted the number. Never accept a different numeric value.
-    const missingMarkers = numberPlaceholders.filter((item) => !text.includes(item.token));
-    if (missingMarkers.length > 0) {
-      if (numberPlaceholders.length !== 1) {
-        throw new Error(`DeepSeek omitted a protected number marker in cue ${original.id}. Retry this cue or reduce BATCH_SIZE; numeric values were not changed.`);
+    if (repairs.length) {
+      // Cost control: make ONE extra API request containing only the cues that
+      // failed marker validation, rather than retrying the whole batch or
+      // recursively resending every cue in several smaller batches.
+      let repairedTexts = null;
+      let repairRequestError = null;
+      try {
+        throwIfAborted(signal);
+        const repairBatch = repairs.map((entry) => entry.item);
+        const retryResult = await requestWithRetry(repairBatch, previousContext, nextContext, glossary, true, signal);
+        repairedTexts = validateTranslationResponse(retryResult, repairBatch);
+      } catch (error) {
+        if (signal?.aborted || error?.name === 'AbortError') throw error;
+        repairRequestError = error;
       }
-      const item = missingMarkers[0];
-      const recovered = recoverProtectedNumber(restored, item);
-      if (!recovered.ok) {
-        const preview = String(restored).replace(/\s+/g, ' ').slice(0, 180);
-        throw new Error(`DeepSeek could not safely restore protected number ${item.value} in cue ${original.id} (${recovered.reason}). Model output: "${preview}". The batch was rejected to protect numeric accuracy.`);
-      }
-      restored = recovered.text;
-    }
 
-    // Numeric safety is established at the point of restoration above:
-    // - a returned marker is replaced with the exact source value; or
-    // - recoverProtectedNumber verifies an equivalent exact value / inserts
-    //   the exact source value beside a confidently matched translated unit.
-    // A second regex-based count here caused false failures for valid Unicode
-    // Sinhala suffixes and punctuation on real DeepSeek responses. Do not
-    // re-parse a value that has already passed the stricter recovery path.
+      for (let index = 0; index < repairs.length; index += 1) {
+        const repair = repairs[index];
+        const retryText = repairedTexts?.[index];
+        let translated = null;
 
-    for (const item of formatPlaceholders) restored = restored.replace(item.token, item.value);
-    return { id: original.id, text: restored };
-  });
-
-  try {
-    return restoreAll();
-  } catch (error) {
-    // A rare marker omission is usually a model formatting slip, not a bad
-    // source number. Retry the affected API batch once with a dedicated,
-    // explicit marker-copy contract before failing the user's entire ZIP.
-    if (signal?.aborted || error?.name === 'AbortError') throw error;
-    if (!/(?:omitted a protected number marker|could not safely restore protected number)/i.test(error.message || '') || apiBatch.length === 0) throw error;
-    const retryResult = await requestWithRetry(apiBatch, previousContext, nextContext, glossary, true, signal);
-    const retryTexts = validateTranslationResponse(retryResult, apiBatch);
-    apiTranslations = new Map(apiBatch.map((item, index) => [item.id, retryTexts[index]]));
-    try {
-      return restoreAll();
-    } catch (retryError) {
-      // Isolate a problematic cue instead of failing a whole 30-cue batch.
-      // Each half is independently translated and validated; a single bad
-      // cue can no longer discard its 29 successfully translated neighbours.
-      if (batch.length > 1) {
-        const middle = Math.ceil(batch.length / 2);
-        const translateIsolated = async (part, before, after) => {
+        if (typeof retryText === 'string') {
           try {
-            throwIfAborted(signal);
-            return await translateBatch(part, before, after, glossary, signal);
-          } catch (partError) {
-            if (signal?.aborted || partError?.name === 'AbortError') throw partError;
-            if (part.length === 1) {
-              // Never invent or silently change a protected number. Keep this
-              // cue's original English text, mark it visibly as untranslated,
-              // and allow the rest of the subtitle file to finish.
-              return [{
-                id: part[0].id,
-                text: part[0].original,
-                failed: true,
-                error: partError.message || retryError.message,
-              }];
+            translated = restoreCueTranslation(retryText, repair.item);
+          } catch (retryError) {
+            // If only formatting markers are still wrong, rebuild the tag
+            // layout locally using the source cue. Never guess a protected number.
+            if (retryError?.code === 'FORMAT_MARKERS') {
+              try { translated = restoreCueTranslation(retryText, repair.item, { allowFormatRecovery: true }); }
+              catch { translated = null; }
+            } else if (retryError?.code === 'NUMBER_MARKERS') {
+              translated = null;
             }
-            const splitAt = Math.ceil(part.length / 2);
-            const first = await translateIsolated(part.slice(0, splitAt), before, []);
-            const second = await translateIsolated(part.slice(splitAt), [], after);
-            return [...first, ...second];
           }
-        };
-        const left = await translateIsolated(batch.slice(0, middle), previousContext, []);
-        const right = await translateIsolated(batch.slice(middle), [], nextContext);
-        return [...left, ...right];
+        }
+
+        // If the targeted retry could not be used, salvage the first valid
+        // translation text by restoring the original formatting layout locally.
+        // This fallback is local-only (no third API call), and keeps number
+        // validation strict.
+        if (translated === null && repair.firstError?.code === 'FORMAT_MARKERS') {
+          try { translated = restoreCueTranslation(repair.originalText, repair.item, { allowFormatRecovery: true }); }
+          catch { translated = null; }
+        }
+
+        if (translated !== null) {
+          outputById.set(repair.item.id, translated);
+        } else {
+          outputById.set(repair.item.id, failedCue(
+            repair.item,
+            repairRequestError || repair.firstError || new Error('The cue could not be safely recovered.'),
+          ));
+        }
       }
-      return [{
-        id: batch[0].id,
-        text: batch[0].original,
-        failed: true,
-        error: retryError.message || error.message,
-      }];
     }
   }
+
+  return batch.map((item) => {
+    if (localTranslations.has(item.id)) return { id: item.id, text: localTranslations.get(item.id) };
+    const result = outputById.get(item.id);
+    if (!result) return failedCue(item, new Error('No translation was returned for this cue.'));
+    return typeof result === 'string' ? { id: item.id, text: result } : result;
+  });
 }

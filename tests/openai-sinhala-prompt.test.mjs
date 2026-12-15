@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATCH_SIZE, buildSystemPrompt } from '../public/modules/qwen.js';
+import { BATCH_SIZE, buildSystemPrompt } from '../public/modules/openai.js';
 
-test('normal Qwen batches remain at 30 cues', () => {
+test('normal GPT-6 Luna batches remain at 30 cues', () => {
   assert.equal(BATCH_SIZE, 30);
 });
 

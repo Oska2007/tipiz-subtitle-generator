@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1020">
-  <title>Sinhala Subtitle Studio — QwenCloud v1.7.0</title>
+  <title>Sinhala Subtitle Studio — GPT-6 Luna v1.8.0</title>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -16,7 +16,7 @@
         <span><strong>Sinhala Subtitle Studio</strong><small>ENGLISH → NATURAL SRI LANKAN SINHALA</small></span>
       </div>
       <nav style="display:flex;gap:18px;align-items:center">
-        <a href="https://home.qwencloud.com/api-keys" target="_blank" rel="noopener">QwenCloud API Keys ↗</a>
+        <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI API Keys ↗</a>
         <a href="/__auth/logout">Lock site ↗</a>
       </nav>
     </header>
@@ -51,8 +51,8 @@
 
       <article class="panel">
         <h2>Engine settings</h2>
-        <div class="row"><span>Provider</span><b>QwenCloud API</b></div>
-        <div class="row"><span>Model</span><b>qwen3.7-flash</b></div>
+        <div class="row"><span>Provider</span><b>OpenAI API</b></div>
+        <div class="row"><span>Model</span><b>gpt-6-luna</b></div>
         <div class="row"><span>Batch size</span><b>30 cues / request</b></div>
         <div class="row"><span>Context</span><b>5 previous + 5 next cues</b></div>
         <div class="row"><span>Queue</span><b>One request at a time</b></div>
@@ -65,7 +65,7 @@
       <div id="jobs"><div class="empty">Your translation jobs will appear here.</div></div>
     </section>
 
-    <footer>Subtitle text is sent to QwenCloud for translation. Each file uses 30-cue batches with a short rolling context (up to 5 previous and 5 next cues) to reduce repeated request overhead. Its temporary context and uploaded source are cleared when the job ends; the translated result stays available until removed or the tab closes. Closing or refreshing this tab stops active jobs.</footer>
+    <footer>Subtitle text is sent to OpenAI for translation. Each file uses 30-cue batches with a short rolling context (up to 5 previous and 5 next cues) to reduce repeated request overhead. Its temporary context and uploaded source are cleared when the job ends; the translated result stays available until removed or the tab closes. Closing or refreshing this tab stops active jobs.</footer>
   </main>
   <div id="toast"></div>
 </body>

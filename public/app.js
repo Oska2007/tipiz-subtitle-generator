@@ -1,5 +1,5 @@
 import { parseSubtitle, translateCueRecords, assembleSubtitle } from './modules/subtitle.js';
-import { translateBatch, BATCH_SIZE } from './modules/qwen.js';
+import { translateBatch, BATCH_SIZE } from './modules/openai.js';
 import { buildPreviousContext } from './modules/context.js';
 import glossary from './modules/glossary.json' with { type: 'json' };
 
@@ -312,7 +312,7 @@ async function processJob(job) {
 
       const batch = records.slice(index, index + BATCH);
       const batchNumber = Math.floor(index / BATCH) + 1;
-      job.detail = `Sending batch ${batchNumber}/${batches} to QwenCloud · please wait`;
+      job.detail = `Sending batch ${batchNumber}/${batches} to GPT-6 Luna · please wait`;
       render();
 
       // Every batch belongs to this file's isolated, temporary context.

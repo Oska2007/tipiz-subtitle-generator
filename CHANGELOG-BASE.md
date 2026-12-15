@@ -75,3 +75,9 @@
 - Lowers sampling temperature from 0.35 to 0.25 to reduce unsupported creative drift.
 - Keeps batch size 30, five-cue context windows, one sequential request per normal batch, retry/recovery, partial downloads, cue IDs, timestamps, numeric placeholders and formatting placeholders unchanged.
 - No extra proofreading request or second model call was added.
+
+
+## Version 1.8.0 — GPT-6 Luna
+- Switched provider to OpenAI GPT-6 Luna.
+- Preserved v1.7 meaning-first natural Sri Lankan Sinhala prompt and all subtitle safety/recovery systems.
+- Pinned reasoning effort to low and structured JSON output; no separate proofreading calls.

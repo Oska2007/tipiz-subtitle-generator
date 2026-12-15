@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATCH_SIZE, isRetryableNetworkError } from '../public/modules/qwen.js';
+import { BATCH_SIZE, isRetryableNetworkError } from '../public/modules/openai.js';
 
 test('normal translation batches use 30 cues', () => {
   assert.equal(BATCH_SIZE, 30);

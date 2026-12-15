@@ -1,5 +1,5 @@
 export const BATCH_SIZE = 30;
-const config = { qwenBaseUrl: '/api/qwen', qwenModel: 'qwen3.7-flash', enableThinking: false, requestTimeoutMs: 120000, maxRetries: 3 };
+const config = { apiBaseUrl: '/api/openai', model: 'gpt-6-luna', reasoningEffort: 'low', requestTimeoutMs: 120000, maxRetries: 3 };
 import { recoverProtectedNumber } from './number-recovery.js';
 
 function sleep(ms, signal) {
@@ -59,28 +59,28 @@ function friendlyApiError(status, apiMessage) {
   switch (status) {
     case 400:
     case 422:
-      return `QwenCloud rejected the request (HTTP ${status}). ${detail || 'Check the model and request settings.'}`;
+      return `OpenAI rejected the request (HTTP ${status}). ${detail || 'Check the model and request settings.'}`;
     case 401:
-      return 'QwenCloud API key is invalid or unauthorized (HTTP 401). Check the QWENCLOUD_API_KEY secret in Cloudflare Pages → Settings → Variables and Secrets.';
+      return 'OpenAI API key is invalid or unauthorized (HTTP 401). Check the OPENAI_API_KEY secret in Cloudflare Pages → Settings → Variables and Secrets.';
     case 402:
-      return 'QwenCloud account balance is insufficient (HTTP 402). Add balance in the QwenCloud platform, then retry.';
+      return 'OpenAI account balance is insufficient (HTTP 402). Add balance in the OpenAI platform, then retry.';
     case 403:
-      return `QwenCloud denied access (HTTP 403). Check that the API key belongs to the Singapore workspace and that qwen3.7-flash is enabled for that workspace. ${detail}`.trim();
+      return `OpenAI denied access (HTTP 403). Check that this API project has access to gpt-6-luna and that billing is active. ${detail}`.trim();
     case 404:
-      return `QwenCloud could not find the requested model or endpoint (HTTP 404). Check the model ID and region. ${detail}`.trim();
+      return `OpenAI could not find the requested model or endpoint (HTTP 404). Check the model ID and your API project's model access. ${detail}`.trim();
     case 408:
-      return `QwenCloud request timed out (HTTP 408). ${detail}`.trim();
+      return `OpenAI request timed out (HTTP 408). ${detail}`.trim();
     case 413:
       return 'The 30-cue request exceeded a size limit (HTTP 413). The app will retry it as smaller 15-cue batches.';
     case 429:
-      return `QwenCloud rate limit reached (HTTP 429). The app already processes jobs sequentially. Wait for the limit to reset, then retry. ${detail}`.trim();
+      return `OpenAI rate limit reached (HTTP 429). The app already processes jobs sequentially. Wait for the limit to reset, then retry. ${detail}`.trim();
     case 500:
     case 502:
     case 503:
     case 504:
-      return `QwenCloud service is temporarily unavailable (HTTP ${status}). The app will retry automatically. ${detail}`.trim();
+      return `OpenAI service is temporarily unavailable (HTTP ${status}). The app will retry automatically. ${detail}`.trim();
     default:
-      return `QwenCloud API request failed (HTTP ${status}). ${detail || 'Check your API account and try again.'}`;
+      return `OpenAI API request failed (HTTP ${status}). ${detail || 'Check your API account and try again.'}`;
   }
 }
 
@@ -325,17 +325,18 @@ function buildUserMessage(batch, previousContext, nextContext, strictRetry = fal
   });
 }
 
-async function callQwenCloud(batch, previousContext, nextContext, glossary, strictRetry = false, signal) {
-  const url = `${config.qwenBaseUrl}/chat/completions`;
+async function callOpenAI(batch, previousContext, nextContext, glossary, strictRetry = false, signal) {
+  const url = `${config.apiBaseUrl}/chat/completions`;
   const body = {
-    model: config.qwenModel,
+    model: config.model,
     messages: [
       { role: 'system', content: buildSystemPrompt(glossary, batch, previousContext, nextContext) },
       { role: 'user', content: buildUserMessage(batch, previousContext, nextContext, strictRetry) },
     ],
-    // Qwen3.7 Flash supports hybrid thinking. Disable it for compact,
-    // predictable subtitle JSON and lower latency/cost.
-    enable_thinking: config.enableThinking,
+    // GPT-6 Luna supports reasoning_effort='none'|'low'|... . Use low
+    // effort for meaning-sensitive subtitle localization without full reasoning.
+    reasoning_effort: config.reasoningEffort,
+    store: false,
     response_format: {
       type: 'json_schema',
       json_schema: {
@@ -360,7 +361,6 @@ async function callQwenCloud(batch, previousContext, nextContext, glossary, stri
       },
     },
     max_completion_tokens: 4096,
-    temperature: 0.25,
     stream: false,
   };
 
@@ -402,27 +402,28 @@ async function callQwenCloud(batch, previousContext, nextContext, glossary, stri
   if (!response.ok) throw makeHttpError(response, payload);
 
   const choice = payload?.choices?.[0];
-  if (!choice) throw new Error('QwenCloud returned no completion choice. Please retry the batch.');
+  if (!choice) throw new Error('OpenAI returned no completion choice. Please retry the batch.');
   if (choice.finish_reason === 'length') {
-    const error = new Error('QwenCloud response was cut off because the output limit was reached. The 30-cue batch will be retried as smaller 15-cue batches.');
+    const error = new Error('OpenAI response was cut off because the output limit was reached. The 30-cue batch will be retried as smaller 15-cue batches.');
     error.status = 413;
     throw error;
   }
-  if (choice.finish_reason === 'insufficient_system_resource' || choice.finish_reason === 'aborted') {
-    const error = new Error(`QwenCloud stopped generation (${choice.finish_reason}). The app will try smaller groups when possible.`);
-    error.status = choice.finish_reason === 'insufficient_system_resource' && batch.length > 15 ? 413 : 503;
-    throw error;
+  if (choice.finish_reason === 'content_filter') {
+    throw new Error('OpenAI did not return this batch because the response was filtered. Review the affected subtitle text and retry.');
   }
 
   const content = choice?.message?.content;
+  if (choice?.message?.refusal) {
+    throw new Error(`OpenAI refused this translation request: ${String(choice.message.refusal).slice(0, 300)}`);
+  }
   if (typeof content !== 'string' || !content.trim()) {
-    throw new Error('QwenCloud returned an empty translation response. The batch was not saved.');
+    throw new Error('OpenAI returned an empty translation response. The batch was not saved.');
   }
 
   try {
     return JSON.parse(content);
   } catch {
-    throw new Error('QwenCloud did not return valid translation JSON. The batch was rejected to protect subtitle timing.');
+    throw new Error('OpenAI did not return valid translation JSON. The batch was rejected to protect subtitle timing.');
   }
 }
 
@@ -431,19 +432,19 @@ async function requestWithRetry(batch, previousContext, nextContext, glossary, s
   for (let attempt = 0; attempt <= config.maxRetries; attempt += 1) {
     throwIfAborted(signal);
     try {
-      return await callQwenCloud(batch, previousContext, nextContext, glossary, strictRetry, signal);
+      return await callOpenAI(batch, previousContext, nextContext, glossary, strictRetry, signal);
     } catch (error) {
       if (signal?.aborted || error?.name === 'AbortError') throw error;
       lastError = error;
       const retryableStatus = [408, 429, 500, 502, 503, 504].includes(error.status);
       const retryableNetwork = isRetryableNetworkError(error);
-      const missingProviderSecret = error.status === 503 && /QWENCLOUD_API_KEY is missing/i.test(error.message || '');
+      const missingProviderSecret = error.status === 503 && /OPENAI_API_KEY is missing/i.test(error.message || '');
 
       if (attempt >= config.maxRetries || missingProviderSecret || (!retryableStatus && !retryableNetwork)) {
         if (retryableNetwork) {
-          const exhausted = new Error(`Could not connect to the QwenCloud API after ${attempt + 1} attempts. Check your internet connection, VPN/firewall, or try again later. No subtitle cues from this batch were saved.`);
+          const exhausted = new Error(`Could not connect to the OpenAI API after ${attempt + 1} attempts. Check your internet connection, VPN/firewall, or try again later. No subtitle cues from this batch were saved.`);
           exhausted.cause = error;
-          exhausted.code = 'QWENCLOUD_NETWORK_RETRIES_EXHAUSTED';
+          exhausted.code = 'OPENAI_NETWORK_RETRIES_EXHAUSTED';
           throw exhausted;
         }
         throw error;
@@ -456,7 +457,7 @@ async function requestWithRetry(batch, previousContext, nextContext, glossary, s
       await sleep(delay, signal);
     }
   }
-  throw lastError || new Error('QwenCloud request failed.');
+  throw lastError || new Error('OpenAI request failed.');
 }
 
 function collectTranslationsById(result, batch) {
@@ -517,7 +518,7 @@ function countWords(value) {
 }
 
 /**
- * Last-resort formatting repair used only after the one targeted QwenCloud
+ * Last-resort formatting repair used only after the one targeted OpenAI
  * recovery request has also returned broken markers. Translation text is kept;
  * original tags/entities are reinserted at the nearest equivalent word boundary
  * based on their location in the source cue. This avoids leaving English behind.
@@ -580,7 +581,7 @@ function restoreCueTranslation(translated, original, { allowFormatRecovery = fal
 
   let restored = String(translated);
   if (unknownTokens.length && !allowFormatRecovery) {
-    throw makeCueError(`QwenCloud returned an unknown placeholder in cue ${original.id}.`, 'FORMAT_MARKERS');
+    throw makeCueError(`OpenAI returned an unknown placeholder in cue ${original.id}.`, 'FORMAT_MARKERS');
   }
 
   // Protect numeric values before any formatting repair. Numeric values must
@@ -588,7 +589,7 @@ function restoreCueTranslation(translated, original, { allowFormatRecovery = fal
   for (const item of numberPlaceholders) {
     const occurrences = [...restored.matchAll(new RegExp(item.token, 'g'))].length;
     if (occurrences > 1) {
-      throw makeCueError(`QwenCloud duplicated a protected number marker in cue ${original.id}.`, 'NUMBER_MARKERS');
+      throw makeCueError(`OpenAI duplicated a protected number marker in cue ${original.id}.`, 'NUMBER_MARKERS');
     }
     if (occurrences === 1) restored = restored.replace(item.token, item.value);
   }
@@ -596,11 +597,11 @@ function restoreCueTranslation(translated, original, { allowFormatRecovery = fal
   const missingNumberMarkers = numberPlaceholders.filter((item) => !String(translated).includes(item.token));
   if (missingNumberMarkers.length) {
     if (numberPlaceholders.length !== 1) {
-      throw makeCueError(`QwenCloud omitted a protected number marker in cue ${original.id}.`, 'NUMBER_MARKERS');
+      throw makeCueError(`OpenAI omitted a protected number marker in cue ${original.id}.`, 'NUMBER_MARKERS');
     }
     const recovered = recoverProtectedNumber(restored, missingNumberMarkers[0]);
     if (!recovered.ok) {
-      throw makeCueError(`QwenCloud could not safely restore protected number ${missingNumberMarkers[0].value} in cue ${original.id} (${recovered.reason}).`, 'NUMBER_MARKERS');
+      throw makeCueError(`OpenAI could not safely restore protected number ${missingNumberMarkers[0].value} in cue ${original.id} (${recovered.reason}).`, 'NUMBER_MARKERS');
     }
     restored = recovered.text;
   }
@@ -613,7 +614,7 @@ function restoreCueTranslation(translated, original, { allowFormatRecovery = fal
 
   if (!formatIsExact) {
     if (!allowFormatRecovery) {
-      throw makeCueError(`QwenCloud changed or omitted formatting tags in cue ${original.id}.`, 'FORMAT_MARKERS');
+      throw makeCueError(`OpenAI changed or omitted formatting tags in cue ${original.id}.`, 'FORMAT_MARKERS');
     }
     restored = restoreFormatLayout(restored, original);
   } else {
@@ -624,7 +625,7 @@ function restoreCueTranslation(translated, original, { allowFormatRecovery = fal
   if (finalTokens.length) {
     throw makeCueError(`A protected marker could not be restored in cue ${original.id}.`, 'FORMAT_MARKERS');
   }
-  if (!restored.trim()) throw makeCueError(`QwenCloud returned an empty translation for cue ${original.id}.`, 'EMPTY_TRANSLATION');
+  if (!restored.trim()) throw makeCueError(`OpenAI returned an empty translation for cue ${original.id}.`, 'EMPTY_TRANSLATION');
   return restored;
 }
 
@@ -663,7 +664,7 @@ export async function translateBatch(batch, previousContext, nextContext, glossa
         repairs.push({
           item,
           originalText: null,
-          firstError: makeCueError(`QwenCloud did not return a unique translation for cue ${item.id}.`, 'MISSING_TRANSLATION'),
+          firstError: makeCueError(`OpenAI did not return a unique translation for cue ${item.id}.`, 'MISSING_TRANSLATION'),
         });
         continue;
       }
@@ -767,7 +768,7 @@ export async function translateBatch(batch, previousContext, nextContext, glossa
             }
             outputById.set(item.id, translated !== null
               ? translated
-              : failedCue(item, groupError || new Error(`QwenCloud still did not return a valid translation for cue ${item.id} after recovery.`)));
+              : failedCue(item, groupError || new Error(`OpenAI still did not return a valid translation for cue ${item.id} after recovery.`)));
           }
           if (fallbackStopped) {
             for (const remaining of stillMissing.slice(offset + group.length)) {

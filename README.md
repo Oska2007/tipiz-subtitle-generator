@@ -92,7 +92,7 @@ The automated tests cover subtitle parsing/number/formatting preservation and th
 
 ## Version notes
 
-- Project version: `1.3.0`
+- Project version: `1.4.0`
 - AI provider: QwenCloud
 - Model: `qwen3.7-flash`
 - Previous translation engine logic: retained from the supplied v1.0.8 project.
@@ -119,3 +119,15 @@ This release has been syntax-checked and covered by local regression/proxy tests
 - No second proofreading API call was added; the model performs a silent quality review within the same request to avoid doubling API cost.
 
 The prompt and local regression tests are updated. Natural-language quality still depends on QwenCloud's live model output and should be checked against representative subtitle scenes after deployment.
+
+## Version 1.4.0 changes
+
+- Expanded the natural-Sinhala prompt with targeted calibration based on the user's latest subtitle sample: short acknowledgements, idiomatic replies, police commands, family forms of address, common household objects, spoken responses such as “Coming!”, conversational advice, “jinx” expressions, and song lyrics.
+- Added explicit disambiguation guidance for words that can be a form of address or an exclamation (for example, “Mom!” versus “Oh!”), and for context-sensitive expressions such as “I've had better” and “feeling myself”.
+- Added a per-cue spoken-naturalness check: understand the complete thought first, then write it in natural Sri Lankan Sinhala rather than copying English word order. The model is instructed to silently rewrite awkward or dictionary-like lines before returning JSON.
+- Kept the v1.3.0 prompt and its successful CERN calibration examples; the new examples supplement rather than replace them.
+- Kept batch size at 30, context at 5 previous + 5 next cues, sequential requests, model `qwen3.7-flash`, retry/recovery, partial download, timestamps, cue IDs, number protection, and formatting protection unchanged.
+- No separate proofreading API request was added, so the update does not deliberately double the normal translation calls. The longer prompt does add some input tokens per batch.
+- Updated the UI's context description to match the actual five-previous/five-next setting.
+
+This release was checked with local automated tests and JavaScript syntax checks. It has not been tested against the user's live QwenCloud API account. Translation quality must still be reviewed on representative dialogue and lyric samples.

@@ -1,3 +1,9 @@
+## 1.4.0
+
+- Added targeted natural Sri Lankan Sinhala calibration for conversational replies, address terms, commands, idioms, song lyrics, and context-sensitive words.
+- Kept batch size 30, rolling context 5 previous + 5 next cues, Qwen3.7 Flash, retry/recovery, partial downloads, and subtitle structure protection unchanged.
+- No second proofreading call added. The expanded prompt adds a modest amount of repeated input text.
+
 # Changelog
 
 ## 1.0.8 — Large grouped-number restoration

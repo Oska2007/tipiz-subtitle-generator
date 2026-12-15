@@ -19,6 +19,12 @@ test('Sinhala prompt contains meaning-first naturalization guidance and difficul
   assert.match(prompt, /mistress/i);
   assert.match(prompt, /On her knees, head in a tub/i);
   assert.match(prompt, /SILENT QUALITY REVIEW/i);
+  assert.match(prompt, /I’ve had better/i);
+  assert.match(prompt, /Mom!/i);
+  assert.match(prompt, /I can’t find socks/i);
+  assert.match(prompt, /Coming!/i);
+  assert.match(prompt, /Don’t jinx it/i);
+  assert.match(prompt, /NATURALNESS TEST FOR EACH CUE/i);
 });
 
 test('prompt explicitly preserves uncertainty and fragments', () => {

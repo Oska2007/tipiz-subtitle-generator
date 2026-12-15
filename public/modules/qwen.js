@@ -41,7 +41,13 @@ export function isRetryableNetworkError(error) {
   ];
   if (retryableCodes.some((code) => codes.has(code))) return true;
   if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return true;
-  return error instanceof TypeError && /fetch failed|network error/i.test(error.message || '');
+  // Chromium commonly reports HTTP/2 or HTTP/3 transport failures (including
+  // ERR_QUIC_PROTOCOL_ERROR / QUIC_NETWORK_IDLE_TIMEOUT) to fetch() only as
+  // TypeError: 'Failed to fetch'. Match that browser wording so the existing
+  // bounded retry/backoff path can retry the current batch instead of failing
+  // the whole subtitle job immediately.
+  return error instanceof TypeError &&
+    /failed to fetch|fetch failed|network error|load failed|quic|connection (?:reset|closed|timed out)|timed out/i.test(error.message || '');
 }
 
 function parseRetryAfter(value) {
@@ -366,23 +372,7 @@ async function callQwenCloud(batch, previousContext, nextContext, glossary, stri
   try {
     payload = raw ? JSON.parse(raw) : {};
   } catch {
-    const contentType = response.headers.get('content-type') || 'unknown';
-    const server = response.headers.get('server') || 'unknown';
-    const cfRay = response.headers.get('cf-ray') || 'not provided';
-    const preview = raw
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 350);
-    const error = new Error([
-      `The Studio API returned a non-JSON response (HTTP ${response.status}).`,
-      `Content-Type: ${contentType}.`,
-      `Server: ${server}.`,
-      `CF-Ray: ${cfRay}.`,
-      preview ? `Response preview: ${preview}` : 'The response body was empty.',
-    ].join(' '));
+    const error = new Error(`QwenCloud returned a non-JSON response (HTTP ${response.status}).`);
     error.status = response.status;
     throw error;
   }

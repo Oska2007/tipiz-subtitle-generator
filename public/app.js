@@ -77,6 +77,7 @@ start.addEventListener('click', () => {
       controller: null,
       session: null,
       result: null,
+      partial: false,
       error: null,
     };
     jobs.push(job);
@@ -138,7 +139,7 @@ function render() {
 
     if (job.result) {
       const button = document.createElement('button');
-      button.textContent = 'Download';
+      button.textContent = job.partial ? 'Download partial' : 'Download';
       button.onclick = () => download(job);
       actions.append(button);
     }
@@ -303,6 +304,30 @@ async function processJob(job) {
     job.error = error?.message || String(error);
     job.detail = 'Job stopped';
     job.result = null;
+    job.partial = false;
+
+    // Keep already completed batches downloadable. Any cue that was not
+    // completed remains in its original language; timestamps and formatting
+    // still come from the original parsed subtitle file.
+    if (parsed && Array.isArray(records) && records.length && session?.output instanceof Map && session.output.size) {
+      try {
+        const partialTranslations = new Map();
+        for (const record of records) {
+          const saved = session.output.get(record.id);
+          partialTranslations.set(
+            record.id,
+            typeof saved === 'string' && saved.trim() ? saved : record.original,
+          );
+        }
+        job.result = assembleSubtitle(parsed, partialTranslations);
+        job.partial = true;
+        job.detail = `Partial result available: ${job.done}/${job.total} cues translated`;
+        job.error += ' A partial subtitle is available to download; untranslated cues remain in the original language.';
+      } catch {
+        job.result = null;
+        job.partial = false;
+      }
+    }
   } finally {
     // Explicitly drop the uploaded source, parsed cues and per-file context as
     // soon as the job stops. Only the translated result remains for download.
@@ -317,7 +342,11 @@ async function processJob(job) {
     session = null;
     clearTemporaryJobData(job);
     job.controller = null;
-    job.detail = 'Temporary per-file chat context cleared';
+    if (job.partial && job.result) {
+      job.detail = `Partial result preserved: ${job.done}/${job.total} cues translated`;
+    } else {
+      job.detail = 'Temporary per-file chat context cleared';
+    }
     render();
   }
 }

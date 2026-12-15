@@ -7,7 +7,7 @@ The app uses Cloudflare Pages static hosting plus one Pages Function as a server
 ## Included behaviour
 
 - Select up to 50 SRT/VTT files (50 MB total); each becomes an independent job.
-- Sequential queue: one QwenCloud request at a time, batches of 30 cues (with automatic 15-cue fallback if a response hits the output limit), with 3 previous cues of rolling context from the same file.
+- Sequential queue: one QwenCloud request at a time, batches of 30 cues (with automatic 15-cue fallback if a response hits the output limit), with 5 previous/next cues of rolling context from the same file.
 - Natural Sri Lankan Sinhala meaning-first localization prompt and custom glossary.
 - Preserves source timestamps and cue count; protects numeric literals and subtitle formatting markers.
 - Cue-ID-specific recovery: keeps valid translations if a response is incomplete, duplicated, or reordered; retries only missing or invalid cues.
@@ -92,7 +92,7 @@ The automated tests cover subtitle parsing/number/formatting preservation and th
 
 ## Version notes
 
-- Project version: `1.2.0`
+- Project version: `1.3.0`
 - AI provider: QwenCloud
 - Model: `qwen3.7-flash`
 - Previous translation engine logic: retained from the supplied v1.0.8 project.
@@ -108,3 +108,14 @@ The automated tests cover subtitle parsing/number/formatting preservation and th
 - Improves non-JSON upstream diagnostics without exposing the API key or logging subtitle request content.
 
 This release has been syntax-checked and covered by local regression/proxy tests. It has not been tested against the user's live QwenCloud account; verify with a small subtitle file after deployment.
+
+
+## Version 1.3.0 changes
+
+- Strengthened the Sinhala localization prompt with a meaning-first priority order, an explicit natural-spoken-Sri-Lankan-Sinhala review, and calibration examples based on common subtitle errors (idioms, forced entry, affair-partner meaning, fragments, uncertainty, and conversational tone).
+- Added explicit checks against English-shaped Sinhala, dictionary-like wording, unnecessary pronouns, invented context, and incorrect semantic roles.
+- Increased the rolling dialogue context from 3 to 5 previous/next cues. This adds a small amount of input-token usage per batch but does not add extra API calls.
+- Kept the 30-cue batch size, sequential processing, retry/recovery logic, partial downloads, cue IDs, timestamps, number protection, and formatting protection unchanged.
+- No second proofreading API call was added; the model performs a silent quality review within the same request to avoid doubling API cost.
+
+The prompt and local regression tests are updated. Natural-language quality still depends on QwenCloud's live model output and should be checked against representative subtitle scenes after deployment.

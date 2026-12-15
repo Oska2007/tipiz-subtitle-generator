@@ -19,7 +19,7 @@ let running = false;
 // Cost-conscious defaults: one request at a time and only a short rolling
 // context from the same file. No full chat transcript is resent between batches.
 const BATCH = BATCH_SIZE;
-const CONTEXT = 3;
+const CONTEXT = 5;
 
 function notify(message) {
   toast.textContent = message;
@@ -316,7 +316,7 @@ async function processJob(job) {
       render();
 
       // Every batch belongs to this file's isolated, temporary context.
-      // Only the three most recent completed cues are included to control cost.
+      // Keep a short five-cue rolling window so references and character voice survive batch boundaries.
       const before = buildPreviousContext(records, session.output, index, session.contextCueCount);
       const after = records
         .slice(index + BATCH, index + BATCH + CONTEXT)

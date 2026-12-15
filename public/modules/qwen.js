@@ -366,7 +366,23 @@ async function callQwenCloud(batch, previousContext, nextContext, glossary, stri
   try {
     payload = raw ? JSON.parse(raw) : {};
   } catch {
-    const error = new Error(`QwenCloud returned a non-JSON response (HTTP ${response.status}).`);
+    const contentType = response.headers.get('content-type') || 'unknown';
+    const server = response.headers.get('server') || 'unknown';
+    const cfRay = response.headers.get('cf-ray') || 'not provided';
+    const preview = raw
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 350);
+    const error = new Error([
+      `The Studio API returned a non-JSON response (HTTP ${response.status}).`,
+      `Content-Type: ${contentType}.`,
+      `Server: ${server}.`,
+      `CF-Ray: ${cfRay}.`,
+      preview ? `Response preview: ${preview}` : 'The response body was empty.',
+    ].join(' '));
     error.status = response.status;
     throw error;
   }

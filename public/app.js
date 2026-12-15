@@ -1,5 +1,5 @@
 import { parseSubtitle, translateCueRecords, assembleSubtitle } from './modules/subtitle.js';
-import { translateBatch } from './modules/qwen.js';
+import { translateBatch, BATCH_SIZE } from './modules/qwen.js';
 import { buildPreviousContext } from './modules/context.js';
 import glossary from './modules/glossary.json' with { type: 'json' };
 
@@ -18,7 +18,7 @@ let running = false;
 
 // Cost-conscious defaults: one request at a time and only a short rolling
 // context from the same file. No full chat transcript is resent between batches.
-const BATCH = 15;
+const BATCH = BATCH_SIZE;
 const CONTEXT = 3;
 
 function notify(message) {
@@ -78,6 +78,7 @@ start.addEventListener('click', () => {
       session: null,
       result: null,
       partial: false,
+      translatedCount: 0,
       error: null,
     };
     jobs.push(job);
@@ -236,6 +237,51 @@ async function runQueue() {
   running = false;
 }
 
+async function translateBatchAdaptive(batch, before, after, glossaryData, signal) {
+  try {
+    return await translateBatch(batch, before, after, glossaryData, signal);
+  } catch (error) {
+    // If a 30-cue response exceeds the provider/output limit, retry as two
+    // 15-cue requests. This is exceptional; normal translation remains one call.
+    if (batch.length <= 15 || error?.status !== 413) throw error;
+
+    const midpoint = Math.ceil(batch.length / 2);
+    const firstHalf = batch.slice(0, midpoint);
+    const secondHalf = batch.slice(midpoint);
+
+    const firstResult = await translateBatch(firstHalf, before, secondHalf.slice(0, CONTEXT).map((record) => ({
+      id: record.id,
+      text: record.original,
+    })), glossaryData, signal);
+
+    const translatedContext = firstHalf.map((record) => {
+      const translated = firstResult.find((item) => String(item.id) === String(record.id));
+      return {
+        id: String(record.id),
+        text: record.original,
+        ...(translated && !translated.failed ? { translation: translated.text } : {}),
+      };
+    });
+
+    const secondBefore = [...before, ...translatedContext].slice(-CONTEXT);
+    let secondResult;
+    try {
+      secondResult = await translateBatch(secondHalf, secondBefore, after, glossaryData, signal);
+    } catch (secondError) {
+      // Do not throw away the successfully translated first half if the
+      // smaller follow-up request loses its network connection.
+      if (signal?.aborted || secondError?.name === 'AbortError') throw secondError;
+      secondResult = secondHalf.map((record) => ({
+        id: record.id,
+        text: record.original,
+        failed: true,
+        error: secondError?.message || 'The smaller retry batch failed.',
+      }));
+    }
+    return [...firstResult, ...secondResult];
+  }
+}
+
 async function processJob(job) {
   let sourceText = null;
   let parsed = null;
@@ -244,7 +290,7 @@ async function processJob(job) {
 
   job.status = 'Translating';
   job.controller = new AbortController();
-  session = { output: new Map(), records, contextCueCount: CONTEXT };
+  session = { output: new Map(), records, contextCueCount: CONTEXT, successfulCount: 0 };
   job.session = session;
   render();
 
@@ -276,7 +322,7 @@ async function processJob(job) {
         .slice(index + BATCH, index + BATCH + CONTEXT)
         .map((record) => ({ id: record.id, text: record.original }));
 
-      const translated = await translateBatch(
+      const translated = await translateBatchAdaptive(
         batch,
         before,
         after,
@@ -286,6 +332,10 @@ async function processJob(job) {
 
       for (const item of translated) {
         session.output.set(item.id, item.text);
+        if (!item.failed) {
+          session.successfulCount = (session.successfulCount || 0) + 1;
+          job.translatedCount = (job.translatedCount || 0) + 1;
+        }
         if (item.failed) {
           job.error = (job.error ? `${job.error}\n` : '') + `Cue ${item.id}: ${item.error}`;
         }
@@ -298,18 +348,20 @@ async function processJob(job) {
     }
 
     job.result = assembleSubtitle(parsed, session.output);
+    job.partial = Boolean(job.error);
     job.status = job.error ? 'Completed with errors' : 'Completed';
   } catch (error) {
     job.status = error?.name === 'AbortError' ? 'Cancelled' : 'Failed';
-    job.error = error?.message || String(error);
+    const stopMessage = error?.message || String(error);
+    job.error = job.error ? `${job.error}\n${stopMessage}` : stopMessage;
     job.detail = 'Job stopped';
     job.result = null;
     job.partial = false;
 
-    // Keep already completed batches downloadable. Any cue that was not
-    // completed remains in its original language; timestamps and formatting
-    // still come from the original parsed subtitle file.
-    if (parsed && Array.isArray(records) && records.length && session?.output instanceof Map && session.output.size) {
+    // Keep completed batches downloadable. Cues not yet translated stay in
+    // English, while assembleSubtitle preserves their original timestamps,
+    // cue numbers, blank lines and SRT/VTT formatting.
+    if (parsed && Array.isArray(records) && records.length && session?.output instanceof Map && session.output.size && session.successfulCount > 0) {
       try {
         const partialTranslations = new Map();
         for (const record of records) {
@@ -321,8 +373,8 @@ async function processJob(job) {
         }
         job.result = assembleSubtitle(parsed, partialTranslations);
         job.partial = true;
-        job.detail = `Partial result available: ${job.done}/${job.total} cues translated`;
-        job.error += ' A partial subtitle is available to download; untranslated cues remain in the original language.';
+        job.detail = `Partial result available: ${job.done}/${job.total} cues completed`;
+        job.error += ` A partial subtitle is available to download; ${job.translatedCount || 0}/${job.total} cues were translated and unfinished cues remain in the original language.`;
       } catch {
         job.result = null;
         job.partial = false;
@@ -342,11 +394,9 @@ async function processJob(job) {
     session = null;
     clearTemporaryJobData(job);
     job.controller = null;
-    if (job.partial && job.result) {
-      job.detail = `Partial result preserved: ${job.done}/${job.total} cues translated`;
-    } else {
-      job.detail = 'Temporary per-file chat context cleared';
-    }
+    job.detail = job.partial && job.result
+      ? `Partial subtitle ready: ${job.translatedCount || 0}/${job.total} cues translated`
+      : 'Temporary per-file chat context cleared';
     render();
   }
 }

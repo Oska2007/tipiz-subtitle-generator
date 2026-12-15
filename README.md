@@ -7,11 +7,11 @@ The app uses Cloudflare Pages static hosting plus one Pages Function as a server
 ## Included behaviour
 
 - Select up to 50 SRT/VTT files (50 MB total); each becomes an independent job.
-- Sequential queue: one QwenCloud request at a time, batches of 15 cues, with 3 previous cues of rolling context from the same file.
+- Sequential queue: one QwenCloud request at a time, batches of 30 cues (with automatic 15-cue fallback if a response hits the output limit), with 3 previous cues of rolling context from the same file.
 - Natural Sri Lankan Sinhala meaning-first localization prompt and custom glossary.
 - Preserves source timestamps and cue count; protects numeric literals and subtitle formatting markers.
 - Cue-ID-specific recovery: keeps valid translations if a response is incomplete, duplicated, or reordered; retries only missing or invalid cues.
-- Up to 3 transient network/provider retries after the initial request.
+- Up to 3 transient network/provider retries after the initial request, including Chromium Failed to fetch / HTTP/3 QUIC transport failures. Completed batches are preserved as a downloadable partial subtitle if the connection later fails.
 - Per-job progress, cancellation, individual downloads, and removal.
 - Temporary source text, parsed records, and per-file context are cleared when a job ends. Finished translations remain in browser memory for download until removed or the tab closes.
 - QwenCloud API key stays in a Cloudflare Pages secret and is never sent to browser JavaScript.
@@ -47,7 +47,7 @@ Never put the QwenCloud API key, site password, or session secret in GitHub, HTM
 
 ### If the project already exists in Cloudflare Pages
 
-Replace the old repository contents with this release and allow Cloudflare Pages to redeploy. Then add the new `QWENCLOUD_API_KEY` secret and redeploy. The old `DEEPSEEK_API_KEY` secret is no longer used by this release and can be removed after confirming the QwenCloud integration works. Keep `SITE_PASSWORD` and `SESSION_SECRET` unchanged.
+Replace the old repository contents with this release and allow Cloudflare Pages to redeploy. Then add the new `QWENCLOUD_API_KEY` secret and redeploy. The old `DEEPSEEK_API_KEY` secret is not used by this release. It can be removed after confirming the QwenCloud integration works. Keep `SITE_PASSWORD` and `SESSION_SECRET` unchanged.
 
 The QwenCloud Pages Function route is:
 
@@ -88,11 +88,23 @@ The automated tests cover subtitle parsing/number/formatting preservation and th
 - The app keeps the source file, parsed cues, and temporary context in browser memory while a job runs. Refreshing or closing the tab stops work and loses in-memory queue/results.
 - Cancelling aborts the browser request. If QwenCloud has already received it, usage may still be billed.
 - Anyone who knows the site password can use the configured QwenCloud balance. Keep `SITE_PASSWORD` private and rotate it if exposed.
-- API usage and costs depend on current QwenCloud pricing, model tokenization, prompt length, and recovery requests. Batches are 15 cues, with concurrency 1, as a cost/safety default; no fixed cost per subtitle file is guaranteed.
+- API usage and costs depend on current QwenCloud pricing, model tokenization, prompt length, and recovery requests. Batches are 30 cues, with concurrency 1, as a cost/safety default; no fixed cost per subtitle file is guaranteed.
 
 ## Version notes
 
-- Project version: `1.1.0`
+- Project version: `1.2.0`
 - AI provider: QwenCloud
 - Model: `qwen3.7-flash`
 - Previous translation engine logic: retained from the supplied v1.0.8 project.
+
+
+## Version 1.2.0 changes
+
+- Increased the normal batch size from 15 to 30 cues to reduce repeated request overhead. If the provider reports an output-limit/HTTP 413 response, the affected batch is retried as two 15-cue batches.
+- Reworked and shortened the repeated system prompt. The revised prompt gives clearer Sri Lankan spoken-language guidance and includes natural conversational examples, while keeping the meaning, register, context, number and formatting safeguards.
+- Only glossary entries relevant to the current batch and nearby context are sent, reducing repeated prompt tokens.
+- Recognizes browser `Failed to fetch`, QUIC/HTTP3 and related network failures as retryable.
+- Preserves completed translations as a downloadable partial result when a later batch fails. Unfinished cues remain in the original language; timestamps and formatting are retained.
+- Improves non-JSON upstream diagnostics without exposing the API key or logging subtitle request content.
+
+This release has been syntax-checked and covered by local regression/proxy tests. It has not been tested against the user's live QwenCloud account; verify with a small subtitle file after deployment.

@@ -72,3 +72,27 @@ test('Qwen proxy rejects malformed JSON body', async () => {
   const response = await onRequest({ request, env: { QWENCLOUD_API_KEY: 'test-secret' }, params: { path: ['chat', 'completions'] } });
   assert.equal(response.status, 400);
 });
+
+
+test('Qwen proxy converts non-JSON upstream gateway errors into safe diagnostics', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<html><body>upstream gateway failure</body></html>', {
+    status: 520,
+    headers: { 'content-type': 'text/html; charset=utf-8', 'server': 'cloudflare', 'cf-ray': 'test-ray-id' },
+  });
+  try {
+    const response = await onRequest({
+      request: makeRequest({ messages: [{ role: 'user', content: 'translate sample' }] }),
+      env: { QWENCLOUD_API_KEY: 'server-only-test-secret' },
+      params: { path: ['chat', 'completions'] },
+    });
+    assert.equal(response.status, 502);
+    const payload = await response.json();
+    assert.match(payload.error.message, /HTTP 520/);
+    assert.match(payload.error.message, /test-ray-id/);
+    assert.equal(payload.diagnostics.upstreamStatus, 520);
+    assert.doesNotMatch(JSON.stringify(payload), /server-only-test-secret/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

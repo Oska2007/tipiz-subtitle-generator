@@ -53,7 +53,7 @@
         <h2>Engine settings</h2>
         <div class="row"><span>Provider</span><b>QwenCloud API</b></div>
         <div class="row"><span>Model</span><b>qwen3.7-flash</b></div>
-        <div class="row"><span>Batch size</span><b>15 cues / request</b></div>
+        <div class="row"><span>Batch size</span><b>30 cues / request</b></div>
         <div class="row"><span>Context</span><b>3 previous cues</b></div>
         <div class="row"><span>Queue</span><b>One request at a time</b></div>
         <p class="note">The API key is stored as a Cloudflare Pages secret. It is never sent to browser JavaScript.</p>
@@ -65,7 +65,7 @@
       <div id="jobs"><div class="empty">Your translation jobs will appear here.</div></div>
     </section>
 
-    <footer>Subtitle text is sent to QwenCloud for translation. Each file has a short rolling context (3 previous cues) to limit API usage. Its temporary context and uploaded source are cleared when the job ends; the translated result stays available until removed or the tab closes. Closing or refreshing this tab stops active jobs.</footer>
+    <footer>Subtitle text is sent to QwenCloud for translation. Each file uses 30-cue batches with a short rolling context (3 previous cues) to reduce repeated request overhead. Its temporary context and uploaded source are cleared when the job ends; the translated result stays available until removed or the tab closes. Closing or refreshing this tab stops active jobs.</footer>
   </main>
   <div id="toast"></div>
 </body>

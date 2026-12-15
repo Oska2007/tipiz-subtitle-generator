@@ -33,3 +33,25 @@ test('prompt explicitly preserves uncertainty and fragments', () => {
   assert.match(prompt, /preserves the ambiguity/i);
   assert.match(prompt, /Preserve jokes, metaphors, clues and callbacks/i);
 });
+
+
+test('v1.5 prompt protects speaker, addressee, and responsibility roles', () => {
+  const prompt = buildSystemPrompt({}, [
+    { id: '14', original: 'Oh, it’s definitely your fault.' },
+    { id: '36', original: 'Hey, Pop Pop.' },
+  ], [], []);
+  assert.match(prompt, /SPEAKER, ADDRESSEE AND MEANING-ROLE CHECK/i);
+  assert.match(prompt, /“your” points directly to the person being addressed/i);
+  assert.match(prompt, /direct “you\/your” must not become “he\/she\/they”/i);
+  assert.match(prompt, /Pop Pop.*grandfather/i);
+});
+
+test('v1.5 prompt calibrates idiomatic song meaning without forcing literal translations', () => {
+  const prompt = buildSystemPrompt({}, [
+    { id: '19', original: 'I’ve been lucky lately.' },
+    { id: '20', original: 'Feeling myself every night.' },
+  ], [], []);
+  assert.match(prompt, /“lucky” with “ලාභය”/);
+  assert.match(prompt, /Feeling myself.*feeling confident/i);
+  assert.match(prompt, /interpret adjacent lines together/i);
+});

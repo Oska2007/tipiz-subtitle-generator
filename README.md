@@ -92,7 +92,7 @@ The automated tests cover subtitle parsing/number/formatting preservation and th
 
 ## Version notes
 
-- Project version: `1.4.0`
+- Project version: `1.5.0`
 - AI provider: QwenCloud
 - Model: `qwen3.7-flash`
 - Previous translation engine logic: retained from the supplied v1.0.8 project.
@@ -131,3 +131,15 @@ The prompt and local regression tests are updated. Natural-language quality stil
 - Updated the UI's context description to match the actual five-previous/five-next setting.
 
 This release was checked with local automated tests and JavaScript syntax checks. It has not been tested against the user's live QwenCloud API account. Translation quality must still be reviewed on representative dialogue and lyric samples.
+
+
+## Version 1.5.0 changes
+
+- Added explicit speaker/addressee and semantic-role checks so direct second-person references (`you/your`) are not changed into third-person references (`he/she/they`).
+- Added targeted calibration for the recent sample errors: “it's definitely your fault”, attention-getting “hey”, the family address “Pop Pop”, “lucky”, “bad”, “feeling myself”, casual day greetings, and the Detective/NYPD title.
+- Strengthened lyric interpretation across adjacent lines while retaining the source meaning and point of view.
+- Kept the successful v1.3/v1.4 natural-Sri-Lankan-Sinhala baseline, 30-cue batches, 5 previous + 5 next context, single sequential request, retries, partial downloads and subtitle structure safeguards.
+- No separate proofreading request or other extra API call was added. The additional prompt guidance may add a small amount of input-token usage per batch.
+- Added local prompt regression tests for the new speaker-role and idiom calibrations.
+
+The release passes local automated tests and JavaScript syntax checks. It has not been tested with a live QwenCloud account; compare the same sample subtitle after deployment.

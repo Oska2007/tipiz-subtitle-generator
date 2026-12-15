@@ -1,3 +1,9 @@
+## 1.5.0
+
+- Added speaker/addressee role checks and targeted natural-Sinhala calibration for the latest user sample, including direct “you/your” responsibility, “Pop Pop”, song idioms and casual phrases.
+- Kept batch size 30, context 5 previous + 5 next, Qwen3.7 Flash, retries, partial downloads and timestamp/number/format protection.
+- No extra proofreading API call added.
+
 ## 1.4.0
 
 - Added targeted natural Sri Lankan Sinhala calibration for conversational replies, address terms, commands, idioms, song lyrics, and context-sensitive words.

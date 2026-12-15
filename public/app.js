@@ -1,8 +1,7 @@
 import { parseSubtitle, translateCueRecords, assembleSubtitle } from './modules/subtitle.js';
-import { translateBatch } from './modules/deepseek.js';
+import { translateBatch } from './modules/qwen.js';
 import { buildPreviousContext } from './modules/context.js';
 import glossary from './modules/glossary.json' with { type: 'json' };
-import { initPricingStatus } from './modules/pricing-status.js';
 
 const input = document.querySelector('#files');
 const drop = document.querySelector('#drop');
@@ -266,7 +265,7 @@ async function processJob(job) {
 
       const batch = records.slice(index, index + BATCH);
       const batchNumber = Math.floor(index / BATCH) + 1;
-      job.detail = `Sending batch ${batchNumber}/${batches} to DeepSeek · please wait`;
+      job.detail = `Sending batch ${batchNumber}/${batches} to QwenCloud · please wait`;
       render();
 
       // Every batch belongs to this file's isolated, temporary context.
@@ -325,4 +324,3 @@ async function processJob(job) {
 
 render();
 
-initPricingStatus();

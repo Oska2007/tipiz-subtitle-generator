@@ -1,29 +1,72 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1020"><title>Sinhala Subtitle Studio — DeepSeek Pricing Status</title><link rel="stylesheet" href="/styles.css"><script type="module" src="/app.js"></script></head><body><main class="shell"><header><div class="brand"><b>සි</b><span><strong>Sinhala Subtitle Studio</strong><small>ENGLISH → NATURAL SRI LANKAN SINHALA</small></span></div><nav style="display:flex;gap:18px;align-items:center"><a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">DeepSeek API ↗</a><a href="/__auth/logout">Lock site ↗</a></nav></header><section class="hero"><div><label>PRIVATE BROWSER WORKSPACE</label><h1>Your subtitles.<br><em>More naturally Sinhala.</em></h1><p>Select multiple SRT/VTT files. Each file becomes its own job. Each file uses its own temporary context. The context and uploaded source are cleared when that job ends; only the translated result remains available to download.</p><div class="chips"><span>Timestamp-safe</span><span>Numeric digit protection · Sinhala number words</span><span>Cancel anytime</span><span>Individual downloads</span><span>Auto-clear temporary context</span></div></div><div class="orb">සි</div></section><section class="pricing-status panel" aria-live="polite" aria-label="DeepSeek live pricing status">
-  <div class="pricing-head">
-    <div class="pricing-info">
-      <label class="pricing-eyebrow">DEEPSEEK API PRICING · SRI LANKA TIME</label>
-      <h2><span id="pricing-state" class="pricing-state offpeak">CHECKING STATUS…</span></h2>
-      <p id="pricing-description">Checking the current pricing window…</p>
-      <small id="pricing-reason" class="pricing-reason">Calculating current window</small>
-    </div>
-    <div class="pricing-clock">
-      <span>Current Sri Lanka time</span>
-      <strong id="sl-clock">--:--:--</strong>
-      <small id="sl-date">Loading date…</small>
-    </div>
-  </div>
-  <div class="pricing-windows">
-    <div class="pricing-window peak-window">
-      <span><i></i> PEAK HOURS</span>
-      <strong>06:30–09:30</strong>
-      <strong>11:30–15:30</strong>
-    </div>
-    <div class="pricing-window off-window">
-      <span><i></i> OFF-PEAK HOURS</span>
-      <strong>All other times</strong>
-      <small>All day on weekends and Chinese public holidays</small>
-    </div>
-  </div>
-  <small class="pricing-note">Status is calculated locally from DeepSeek’s published UTC schedule, converted to Asia/Colombo time. Official mainland China holiday dates for 2026–2027 are included.</small>
-</section>
-<section class="grid"><article class="panel"><h2>Add subtitle files</h2><label class="drop" id="drop"><input id="files" type="file" multiple accept=".srt,.vtt,text/vtt"><b>＋</b><strong>Drop SRT / VTT files here</strong><span>or browse · select multiple files</span><small>Each selected file is processed separately</small></label><div class="actions"><span id="selection">No files selected</span><button id="start" disabled>Start translation →</button></div></article><article class="panel"><h2>Engine settings</h2><div class="row"><span>Provider</span><b>DeepSeek API</b></div><div class="row"><span>Model</span><b>deepseek-flash</b></div><div class="row"><span>Batch size</span><b>15 cues / request</b></div><div class="row"><span>Queue</span><b>One request at a time</b></div><p class="note">API key is stored as a Cloudflare Pages secret. It is not sent to your browser.</p></article></section><section class="panel queue"><div class="queuehead"><h2>Translation jobs <span id="count">0</span></h2><button class="ghost" id="clearDone">Remove completed</button></div><div id="jobs"><div class="empty">Your translation jobs will appear here.</div></div></section><footer>Subtitle text is sent to DeepSeek for translation. Each file has a short rolling context (3 previous cues) to limit API usage. Its temporary context and uploaded source are cleared when the job ends; the translated result stays available until removed or the tab closes. Closing or refreshing this tab stops active jobs.</footer></main><div id="toast"></div></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Sinhala Subtitle Studio — QwenCloud</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <b>සි</b>
+        <span><strong>Sinhala Subtitle Studio</strong><small>ENGLISH → NATURAL SRI LANKAN SINHALA</small></span>
+      </div>
+      <nav style="display:flex;gap:18px;align-items:center">
+        <a href="https://home.qwencloud.com/api-keys" target="_blank" rel="noopener">QwenCloud API Keys ↗</a>
+        <a href="/__auth/logout">Lock site ↗</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div>
+        <label>PRIVATE BROWSER WORKSPACE</label>
+        <h1>Your subtitles.<br><em>More naturally Sinhala.</em></h1>
+        <p>Select multiple SRT/VTT files. Each file becomes its own job. Each file uses its own temporary context. The context and uploaded source are cleared when that job ends; only the translated result remains available to download.</p>
+        <div class="chips">
+          <span>Timestamp-safe</span>
+          <span>Numeric digit protection · Sinhala number words</span>
+          <span>Cancel anytime</span>
+          <span>Individual downloads</span>
+          <span>Auto-clear temporary context</span>
+        </div>
+      </div>
+      <div class="orb">සි</div>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2>Add subtitle files</h2>
+        <label class="drop" id="drop">
+          <input id="files" type="file" multiple accept=".srt,.vtt,text/vtt">
+          <b>＋</b><strong>Drop SRT / VTT files here</strong>
+          <span>or browse · select multiple files</span>
+          <small>Each selected file is processed separately</small>
+        </label>
+        <div class="actions"><span id="selection">No files selected</span><button id="start" disabled>Start translation →</button></div>
+      </article>
+
+      <article class="panel">
+        <h2>Engine settings</h2>
+        <div class="row"><span>Provider</span><b>QwenCloud API</b></div>
+        <div class="row"><span>Model</span><b>qwen3.7-flash</b></div>
+        <div class="row"><span>Batch size</span><b>15 cues / request</b></div>
+        <div class="row"><span>Context</span><b>3 previous cues</b></div>
+        <div class="row"><span>Queue</span><b>One request at a time</b></div>
+        <p class="note">The API key is stored as a Cloudflare Pages secret. It is never sent to browser JavaScript.</p>
+      </article>
+    </section>
+
+    <section class="panel queue">
+      <div class="queuehead"><h2>Translation jobs <span id="count">0</span></h2><button class="ghost" id="clearDone">Remove completed</button></div>
+      <div id="jobs"><div class="empty">Your translation jobs will appear here.</div></div>
+    </section>
+
+    <footer>Subtitle text is sent to QwenCloud for translation. Each file has a short rolling context (3 previous cues) to limit API usage. Its temporary context and uploaded source are cleared when the job ends; the translated result stays available until removed or the tab closes. Closing or refreshing this tab stops active jobs.</footer>
+  </main>
+  <div id="toast"></div>
+</body>
+</html>

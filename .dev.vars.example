@@ -1,0 +1,3 @@
+QWENCLOUD_API_KEY=your_qwencloud_key
+SITE_PASSWORD=your_private_password
+SESSION_SECRET=replace_with_a_long_random_secret

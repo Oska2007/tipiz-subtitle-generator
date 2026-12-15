@@ -3,27 +3,3 @@
 .joberror{white-space:pre-wrap;overflow-wrap:anywhere;color:#ffb7c4;background:#351e2a;border:1px solid #633044;border-radius:9px;padding:10px 12px;font:12px/1.5 ui-monospace,monospace;margin:10px 0}.job:has(.status:is(:not(:empty))) .bar i{min-width:0}
 
 
-/* DeepSeek live peak/off-peak status */
-.pricing-status{margin:0 0 20px;padding:22px 24px;background:linear-gradient(125deg,#13243a,#101a2b 62%,#172b37);border-color:#35516a}
-.pricing-head{display:flex;align-items:center;justify-content:space-between;gap:24px}
-.pricing-info{min-width:0}
-.pricing-eyebrow{color:var(--accent);font-size:10px;letter-spacing:1.8px;font-weight:800}
-.pricing-info h2{margin:9px 0 5px;font-size:22px}
-.pricing-state{display:inline-flex;align-items:center;gap:10px}
-.pricing-state:before{content:"";width:10px;height:10px;border-radius:50%;display:inline-block;background:currentColor;box-shadow:0 0 14px currentColor}
-.pricing-state.offpeak{color:#82e4c0}
-.pricing-state.peak{color:#ffba76}
-.pricing-info p{margin:0 0 5px;color:#d4e0ee;font-size:13px}
-.pricing-reason{color:var(--muted);font-size:11px}
-.pricing-clock{min-width:205px;text-align:right;display:flex;flex-direction:column;gap:2px}
-.pricing-clock span,.pricing-clock small{color:var(--muted);font-size:11px}
-.pricing-clock strong{font-size:26px;letter-spacing:.5px;font-variant-numeric:tabular-nums}
-.pricing-windows{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:19px}
-.pricing-window{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;background:#09132166}
-.pricing-window>span{font-size:10px;letter-spacing:1px;font-weight:800;display:flex;align-items:center;gap:7px;margin-bottom:3px}
-.pricing-window>span i{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}
-.peak-window>span{color:#ffba76}.off-window>span{color:var(--accent)}
-.pricing-window strong{font-size:14px;font-variant-numeric:tabular-nums}
-.pricing-window small{font-size:11px;color:var(--muted)}
-.pricing-note{display:block;color:var(--muted);font-size:10px;margin-top:13px;line-height:1.5}
-@media(max-width:620px){.pricing-head{align-items:flex-start;flex-direction:column;gap:12px}.pricing-clock{text-align:left;min-width:0}.pricing-clock strong{font-size:22px}.pricing-windows{grid-template-columns:1fr}.pricing-status{padding:18px}}

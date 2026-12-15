@@ -57,7 +57,7 @@ test('v1.5 prompt calibrates idiomatic song meaning without forcing literal tran
 });
 
 
-test('v1.6 prompt treats connected lyrics as one meaning unit and avoids unsupported slang guesses', () => {
+test('v1.7 retains connected-lyric meaning guidance and blocks literal interpretations', () => {
   const prompt = buildSystemPrompt({}, [
     { id: '20', original: "I've been bad lately" },
     { id: '21', original: 'Feeling myself every night' },
@@ -65,25 +65,58 @@ test('v1.6 prompt treats connected lyrics as one meaning unit and avoids unsuppo
   assert.match(prompt, /LYRICS, PODCASTS AND VOICE-OVER/i);
   assert.match(prompt, /neighbouring lyric cues together/i);
   assert.match(prompt, /“Feeling myself” is an idiom/i);
-  assert.match(prompt, /do not translate “feeling myself” as thinking about one’s feelings/i);
+  assert.match(prompt, /“Feeling myself” does NOT imply a camera, mirror, selfie/i);
   assert.match(prompt, /do not choose a dictionary meaning for a lyric slang word in isolation/i);
   assert.match(prompt, /Do not force rhymes/i);
 });
 
-test('v1.6 prompt distinguishes podcast headlines, reassurance and narration registers', () => {
+test('v1.7 retains podcast, reassurance and narration register guidance', () => {
   const prompt = buildSystemPrompt({}, [
     { id: '26', original: 'breathe, and remember, it is okay.' },
     { id: '33', original: 'It is a beautiful November morning in New York.' },
   ], [], []);
   assert.match(prompt, /podcast headlines or programme titles/i);
-  assert.match(prompt, /“හුස්ම ගන්න”/);
+  assert.match(prompt, /හුස්මක් අරගෙන, හැමදේම හරි කියලා මතක තියාගන්න/);
   assert.match(prompt, /voice-over\/weather narration/i);
   assert.match(prompt, /do not mistranslate “morning” as dawn/i);
 });
 
-test('v1.6 keeps normal batch size and does not request separate proofreading', () => {
+test('v1.7 keeps normal batch size and does not request separate proofreading', () => {
   const prompt = buildSystemPrompt({}, [], [], []);
   assert.equal(BATCH_SIZE, 30);
   assert.match(prompt, /SILENT QUALITY REVIEW BEFORE RETURNING/i);
   assert.match(prompt, /Return exactly one non-empty translation for every cue/i);
+});
+
+
+test('v1.7 strictly anchors concrete details to source and blocks invented camera imagery', () => {
+  const prompt = buildSystemPrompt({}, [
+    { id: '20', original: "I've been bad lately / Feeling myself every night" },
+    { id: '22', original: "I'm feeling myself tonight" },
+  ], [], []);
+  assert.match(prompt, /SOURCE-ANCHORED MEANING — HIGHEST PRIORITY/i);
+  assert.match(prompt, /Every concrete object, person, place, physical action and image in Sinhala must be supported/i);
+  assert.match(prompt, /camera, mirror, selfie, photograph, phone/i);
+  assert.match(prompt, /Never introduce any of those unless/i);
+  assert.match(prompt, /a natural direction is/i);
+});
+
+test('v1.7 calibrates connected song lyrics, calming narration and split podcast titles', () => {
+  const prompt = buildSystemPrompt({}, [
+    { id: '25', original: "It's important to take a moment" },
+    { id: '26', original: "breathe, and remember, it's okay" },
+    { id: '28', original: "The Five Big Mistakes You're Already Making with Your Kids" },
+    { id: '29', original: 'and Why the Damage is Already Done' },
+  ], [], []);
+  assert.match(prompt, /පොඩ්ඩක් නැවතිලා වෙලාවක් ගන්න එක වැදගත්/);
+  assert.match(prompt, /හුස්මක් අරගෙන, හැමදේම හරි කියලා මතක තියාගන්න/);
+  assert.match(prompt, /translate the whole title as one connected headline/i);
+  assert.match(prompt, /Keep each cue as its own fragment/i);
+});
+
+test('v1.7 keeps batch size at 30 and does not add a separate proofreading pass', () => {
+  const prompt = buildSystemPrompt({}, [], [], []);
+  assert.equal(BATCH_SIZE, 30);
+  assert.match(prompt, /SOURCE-ANCHORED MEANING/i);
+  assert.match(prompt, /SILENT QUALITY REVIEW BEFORE RETURNING/i);
 });

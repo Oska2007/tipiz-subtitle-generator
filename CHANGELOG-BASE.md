@@ -64,3 +64,14 @@
 - Spoken English number words are no longer converted to protected markers; they can be localized naturally in Sinhala.
 - Explicit digit-based values remain protected.
 - Adds regression tests for cue 632 and subtitle structure.
+
+
+## 1.7.0 — Source-grounded Sinhala refinement
+
+- Adds a high-priority rule against invented objects, actions, places, relationships and imagery not supported by source cues or context.
+- Explicitly prevents interpreting “feeling myself” as camera/mirror/selfie/photo imagery unless the source actually says so.
+- Strengthens ambiguity preservation for lyric slang rather than guessing a specific meaning.
+- Adds calibration for connected lyric lines, “take a moment”, calming narration, and podcast titles spanning multiple cues.
+- Lowers sampling temperature from 0.35 to 0.25 to reduce unsupported creative drift.
+- Keeps batch size 30, five-cue context windows, one sequential request per normal batch, retry/recovery, partial downloads, cue IDs, timestamps, numeric placeholders and formatting placeholders unchanged.
+- No extra proofreading request or second model call was added.

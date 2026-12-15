@@ -90,6 +90,17 @@ The automated tests cover subtitle parsing/number/formatting preservation and th
 - Anyone who knows the site password can use the configured QwenCloud balance. Keep `SITE_PASSWORD` private and rotate it if exposed.
 - API usage and costs depend on current QwenCloud pricing, model tokenization, prompt length, and recovery requests. Batches are 30 cues, with concurrency 1, as a cost/safety default; no fixed cost per subtitle file is guaranteed.
 
+## Version 1.7.0 changes
+
+- Added a high-priority source-anchoring rule: every concrete object, action, place, relationship and image in Sinhala must be supported by the English cues or supplied context.
+- Explicitly blocks invented camera, mirror, selfie, photograph and phone imagery when the source says “feeling myself” but does not mention those things.
+- Tightened meaning handling for ambiguous lyric slang: if the context does not prove one interpretation, use natural Sinhala that preserves the ambiguity instead of guessing.
+- Added focused calibration for the user's recurring lyric sample, including “I’ve been bad lately / Feeling myself every night / I feel good / I’m feeling myself tonight”.
+- Added targeted examples for “take a moment”, calming reassurance, and podcast headlines split across adjacent cues. Cue boundaries remain unchanged.
+- Lowered sampling temperature from 0.35 to 0.25 to reduce unsupported creative drift while retaining the same single-request translation design. This is not a guarantee of perfect translation; quality must still be checked on live output.
+- Kept Qwen3.7 Flash, batch size 30, five previous/next context cues, sequential requests, retries, partial downloads, cue IDs, timestamps, numeric and formatting protection unchanged.
+- No separate proofreading API call was added; normal API request count remains unchanged. The extra source-grounding prompt guidance adds a small amount of input text.
+
 ## Version 1.6.0 changes
 
 - Refined lyric handling: the model is explicitly instructed to read neighbouring song cues together, resolve slang from the song context, preserve repeated hooks and avoid inventing a rhyme or unsupported meaning.
@@ -104,7 +115,7 @@ The update is based on the latest user-provided translation sample. Automated te
 
 ## Version notes
 
-- Project version: `1.6.0`
+- Project version: `1.7.0`
 - AI provider: QwenCloud
 - Model: `qwen3.7-flash`
 - Previous translation engine logic: retained from the supplied v1.0.8 project.

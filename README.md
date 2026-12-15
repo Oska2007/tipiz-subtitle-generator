@@ -90,9 +90,21 @@ The automated tests cover subtitle parsing/number/formatting preservation and th
 - Anyone who knows the site password can use the configured QwenCloud balance. Keep `SITE_PASSWORD` private and rotate it if exposed.
 - API usage and costs depend on current QwenCloud pricing, model tokenization, prompt length, and recovery requests. Batches are 30 cues, with concurrency 1, as a cost/safety default; no fixed cost per subtitle file is guaranteed.
 
+## Version 1.6.0 changes
+
+- Refined lyric handling: the model is explicitly instructed to read neighbouring song cues together, resolve slang from the song context, preserve repeated hooks and avoid inventing a rhyme or unsupported meaning.
+- Added targeted safeguards for ambiguous lyric expressions such as “I’ve been bad lately” and “feeling myself”, preventing literal or unrelated Sinhala interpretations.
+- Added separate style guidance for character dialogue, podcast titles/headlines, spoken reassurance and voice-over/weather narration.
+- Added calibration for natural spoken wording such as “හුස්ම ගන්න” in reassuring dialogue and everyday “ෆෝන් චාජර්” phrasing where appropriate.
+- Kept the proven v1.5 speaker/addressee checks and earlier meaning-first Sinhala calibrations.
+- Kept batch size 30, five previous + five next context cues, sequential requests, Qwen3.7 Flash, thinking OFF, retry/recovery, partial downloads, cue IDs, timestamps, numeric and formatting protection unchanged.
+- No extra proofreading request or second model call was added. The prompt is slightly longer, so input tokens may increase modestly; the translation request count remains unchanged for normal batches.
+
+The update is based on the latest user-provided translation sample. Automated tests check that the new prompt guidance is present and that existing subtitle/recovery behaviour remains intact. Sinhala quality still needs to be confirmed against live QwenCloud output after deployment.
+
 ## Version notes
 
-- Project version: `1.5.0`
+- Project version: `1.6.0`
 - AI provider: QwenCloud
 - Model: `qwen3.7-flash`
 - Previous translation engine logic: retained from the supplied v1.0.8 project.

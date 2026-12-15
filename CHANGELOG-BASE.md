@@ -1,3 +1,11 @@
+## 1.6.0
+
+- Refined the prompt for natural Sri Lankan Sinhala in songs, podcast titles, spoken reassurance and voice-over narration.
+- Added context-first handling for lyric slang and ambiguous expressions; preserved repeated hooks and avoided unsupported interpretations/rhymes.
+- Added further everyday phrasing calibration without changing translation pipeline behaviour.
+- Kept batch size 30, context 5+5, model, sequential processing, retry/recovery, partial downloads, and subtitle structure protections unchanged.
+- No extra proofreading API call added.
+
 ## 1.5.0
 
 - Added speaker/addressee role checks and targeted natural-Sinhala calibration for the latest user sample, including direct “you/your” responsibility, “Pop Pop”, song idioms and casual phrases.
